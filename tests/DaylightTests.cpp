@@ -1,0 +1,123 @@
+// A day's light: the high sun at the strength asked for and nearly white,
+// the low sun warm and weaker, nothing from a sun under the horizon, the moon
+// at night, the eye adjusting as it gets dark, the stars only at night, and
+// the sky's colours as a screen shows them.
+
+#include "Daylight.h"
+#include "SunPath.h"
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+
+namespace
+{
+
+using DekiSky::Daylight;
+using DekiSky::DaylightAt;
+using DekiSky::DaylightSettings;
+using DekiSky::kDegrees;
+using DekiSky::Luminance;
+
+Deki::Vector3 Up(float degrees)
+{
+    return Deki::Vector3(std::cos(degrees * kDegrees), std::sin(degrees * kDegrees), 0.0f);
+}
+
+Daylight At(float sunDegrees, const DaylightSettings& settings = {})
+{
+    const Deki::Vector3 sun = Up(sunDegrees);
+    return DaylightAt(DekiSky::EarthAtmosphere(), sun, sun * -1.0f, settings);
+}
+
+TEST(Daylight, TheHighSunIsAsStrongAsAskedAndNearlyWhite)
+{
+    DaylightSettings settings;
+    settings.sunStrength = 1.3f;
+    const Daylight noon = At(60.0f, settings);
+    EXPECT_NEAR(Luminance(noon.sun), 1.3f, 0.06f);
+    EXPECT_LT(noon.sun.x / noon.sun.z, 1.15f);
+    EXPECT_GT(noon.sun.x / noon.sun.z, 0.95f);
+    EXPECT_FLOAT_EQ(noon.adaptation, 1.0f);
+    EXPECT_FLOAT_EQ(noon.night, 0.0f);
+}
+
+TEST(Daylight, TheLowSunIsWarmer)
+{
+    const Daylight noon = At(60.0f);
+    const Daylight evening = At(4.0f);
+    EXPECT_GT(evening.sun.x / evening.sun.z, noon.sun.x / noon.sun.z * 1.3f);
+    EXPECT_GT(evening.sun.x, evening.sun.y);
+    EXPECT_GT(evening.sun.y, evening.sun.z);
+}
+
+TEST(Daylight, ASunUnderTheHorizonGivesNoLightAndTheMoonDoes)
+{
+    const Daylight night = At(-30.0f);
+    EXPECT_EQ(Luminance(night.sun), 0.0f);
+    EXPECT_GT(Luminance(night.moon), 0.0f);
+    EXPECT_GT(Luminance(night.ambient), 0.0f);
+    // A dim light, bluer than the day's.
+    EXPECT_LT(Luminance(night.moon), Luminance(At(60.0f).sun) * 0.5f);
+    EXPECT_GT(night.moon.z, night.moon.x);
+}
+
+TEST(Daylight, TheEyeAdjustsAsItGetsDarkUpToNightBrightness)
+{
+    DaylightSettings settings;
+    settings.nightBrightness = 40.0f;
+    float last = 0.0f;
+    for (float degrees : { 60.0f, 20.0f, 5.0f, 0.0f, -4.0f, -8.0f })
+    {
+        const Daylight now = At(degrees, settings);
+        EXPECT_GE(now.adaptation, last) << degrees;
+        EXPECT_FLOAT_EQ(now.exposure, DekiSky::kSkyExposure * now.adaptation);
+        last = now.adaptation;
+    }
+    // The moon lights the night: the eye adjusts only as far as that needs,
+    // and never past Night Brightness.
+    EXPECT_GT(At(-40.0f, settings).adaptation, 10.0f);
+    settings.nightBrightness = 10.0f;
+    EXPECT_FLOAT_EQ(At(-40.0f, settings).adaptation, 10.0f);
+    settings.nightBrightness = 1.0f;
+    EXPECT_FLOAT_EQ(At(-40.0f, settings).adaptation, 1.0f);
+}
+
+TEST(Daylight, TheStarsComeOutOnlyAtNight)
+{
+    EXPECT_FLOAT_EQ(At(10.0f).night, 0.0f);
+    EXPECT_FLOAT_EQ(At(-2.0f).night, 0.0f);
+    const float dusk = At(-9.0f).night;
+    EXPECT_GT(dusk, 0.0f);
+    EXPECT_LT(dusk, 1.0f);
+    EXPECT_FLOAT_EQ(At(-20.0f).night, 1.0f);
+}
+
+TEST(Daylight, TheSkyShowsOnTheScreenAsAClearBlueByDay)
+{
+    const Deki::Vector3 sun = Up(60.0f);
+    const Deki::Vector3 zenith =
+        DekiSky::SkyRadiance(DekiSky::EarthAtmosphere(), Deki::Vector3(0.0f, 1.0f, 0.0f), sun, sun * -1.0f, 24);
+    const Deki::Vector3 shown = DekiSky::ToDisplay(zenith, DekiSky::kSkyExposure);
+    EXPECT_GT(shown.z, shown.y);
+    EXPECT_GT(shown.y, shown.x);
+    EXPECT_GT(shown.z, 0.6f);
+    EXPECT_LT(shown.x, 0.6f);
+    // Nothing beyond what a screen can show.
+    EXPECT_LE(DekiSky::ToDisplay(Deki::Vector3(100.0f, 100.0f, 100.0f), 100.0f).x, 1.0f);
+    EXPECT_EQ(DekiSky::ToDisplay(Deki::Vector3(0.0f, 0.0f, 0.0f), 10.0f).x, 0.0f);
+}
+
+TEST(Daylight, TheNightSkyIsDarkButNotBlack)
+{
+    const Daylight night = At(-30.0f);
+    const Deki::Vector3 sun = Up(-30.0f);
+    const Deki::Vector3 zenith =
+        DekiSky::SkyRadiance(DekiSky::EarthAtmosphere(), Deki::Vector3(0.0f, 1.0f, 0.0f), sun, sun * -1.0f, 24);
+    const Deki::Vector3 shown = DekiSky::ToDisplay(zenith, night.exposure);
+    EXPECT_GT(shown.z, 0.05f);
+    EXPECT_LT(shown.z, 0.5f);
+    EXPECT_GT(shown.z, shown.x);
+}
+
+}  // namespace

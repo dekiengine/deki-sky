@@ -1,0 +1,763 @@
+#include "SkyComponent.h"
+
+#include "Atmosphere.h"
+#include "SkyGrid.h"
+#include "SunPath.h"
+#include "TimeOfDayComponent.h"
+
+#include "deki-3d/Math3D.h"
+#include "deki-3d/Mesh3DBackend.h"  // NextRevision
+#include "deki-3d/Mesh3DSettings.h"
+#include "deki-3d/MeshComponent.h"
+
+#include "deki-rendering/RenderingFeatures.h"
+#ifdef DEKI_FEATURE_LIGHTS
+#include "deki-rendering/Light.h"
+#endif
+#if defined(DEKI_CAPABILITY_OPENGL) && !defined(DEKI_EDITOR)
+#include "deki-rendering/GLApi.h"
+#endif
+
+#include <deki/LogSystem.h>
+#include <deki/Object.h>
+#include <deki/Scene.h>
+#include <deki/Time.h>
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace DekiSky
+{
+namespace
+{
+// The dome's corners: the corner table's columns (across 0 to 1) and rows.
+// The dome has twice the columns less one, round the whole sky.
+constexpr int kCornerColumns = 17;
+constexpr int kCornerRows = 25;
+constexpr int kDomeColumns = 2 * (kCornerColumns - 1);
+// A Medium sky's table, read a pixel at a time.
+constexpr int kTableSide = 32;
+constexpr int kTableShift = 5;
+// Samples along each line of sight in the tables.
+constexpr int kSteps = 16;
+// How long a frame may spend working out a table, after the first.
+constexpr uint64_t kWorkPerFrameUs = 1500;
+
+// The dome's share of the distance to the far plane: inside it wherever the
+// eye moves before the dome follows.
+constexpr float kDomeShare = 0.9f;
+// The disks and stars lie a little inside the dome, in front of it even in
+// the middle of its largest flat faces.
+constexpr float kInside = 0.95f;
+// Half the real disks' widths, in radians.
+constexpr float kSunHalfAngle = 0.004654f;
+constexpr float kMoonHalfAngle = 0.0045f;
+constexpr int kDiskCorners = 12;
+// How bright the sun's disk is drawn, through the air.
+constexpr float kSunDisk = 8.0f;
+// The High shader's exposure, in 16 bits of two corner colour channels:
+// log2 of it from kLowestStop to kLowestStop + kStops.
+constexpr float kLowestStop = -8.0f;
+constexpr float kStops = 32.0f;
+// A disk's or a star's corners say so in v, which a dome corner never
+// reaches (it holds the sun's elevation): the High shader draws them in
+// their own colour.
+constexpr float kOwnColour = 10.0f;
+
+uint32_t Pack(const Deki::Vector3& c, uint8_t alpha = 255)
+{
+    const auto one = [](float v)
+    { return static_cast<uint32_t>(std::lround(std::min(std::max(v, 0.0f), 1.0f) * 255.0f)); };
+    return one(c.x) | one(c.y) << 8 | one(c.z) << 16 | static_cast<uint32_t>(alpha) << 24;
+}
+
+Deki::Vector3 Unpack(uint32_t c)
+{
+    return Deki::Vector3(static_cast<float>(c & 0xFF), static_cast<float>((c >> 8) & 0xFF),
+                         static_cast<float>((c >> 16) & 0xFF)) *
+           (1.0f / 255.0f);
+}
+
+/// The object's turn in the world, as a matrix: its rotation, nothing else.
+Deki::Mat4 TurnOf(const Deki::Object* object)
+{
+#ifdef DEKI_TRANSFORM_3D
+    return Deki3D::Mul(
+        Deki3D::RotateZ(object->GetWorldRotation()),
+        Deki3D::Mul(Deki3D::RotateY(object->GetWorldRotationY()), Deki3D::RotateX(object->GetWorldRotationX())));
+#else
+    return Deki3D::RotateZ(object->GetWorldRotation());
+#endif
+}
+
+/// A world direction in the object's own space, turned back by `turn`.
+Deki::Vector3 Unturn(const Deki::Mat4& turn, const Deki::Vector3& v)
+{
+    return Deki::Vector3(turn.m[0][0] * v.x + turn.m[0][1] * v.y + turn.m[0][2] * v.z,
+                         turn.m[1][0] * v.x + turn.m[1][1] * v.y + turn.m[1][2] * v.z,
+                         turn.m[2][0] * v.x + turn.m[2][1] * v.y + turn.m[2][2] * v.z);
+}
+
+/// How far from `eye` the far plane of `toClip` is, straight ahead; 0 when
+/// it has none (an orthographic view).
+float FarPlaneFrom(const Deki::Mat4& toClip, const Deki::Vector3& eye)
+{
+    // Clip w grows with the distance ahead, so its gradient points ahead;
+    // the far plane is where clip z reaches w.
+    const Deki::Vector3 wGrows(toClip.m[0][3], toClip.m[1][3], toClip.m[2][3]);
+    const Deki::Vector3 zGrows(toClip.m[0][2], toClip.m[1][2], toClip.m[2][2]);
+    const float wRate = wGrows.Length();
+    if (wRate < 1e-12f)
+    {
+        return 0.0f;
+    }
+    const Deki::Vector3 ahead = wGrows / wRate;
+    const float wHere = wGrows.Dot(eye) + toClip.m[3][3];
+    const float zHere = zGrows.Dot(eye) + toClip.m[3][2];
+    const float closing = zGrows.Dot(ahead) - wRate;
+    if (std::fabs(closing) < 1e-12f)
+    {
+        return 0.0f;
+    }
+    const float distance = (wHere - zHere) / closing;
+    return distance > 0.0f ? distance : 0.0f;
+}
+
+/// Two directions square to `d` and to each other.
+void Across(const Deki::Vector3& d, Deki::Vector3& a, Deki::Vector3& b)
+{
+    const Deki::Vector3 other =
+        std::fabs(d.y) < 0.9f ? Deki::Vector3(0.0f, 1.0f, 0.0f) : Deki::Vector3(1.0f, 0.0f, 0.0f);
+    a = Deki::Vector3(d.y * other.z - d.z * other.y, d.z * other.x - d.x * other.z, d.x * other.y - d.y * other.x)
+            .Normalized();
+    b = Deki::Vector3(d.y * a.z - d.z * a.y, d.z * a.x - d.x * a.z, d.x * a.y - d.y * a.x);
+}
+
+/// A number from 0 to 1 that `seed` always gives.
+float Hash(uint32_t seed)
+{
+    seed ^= seed >> 16;
+    seed *= 0x7feb352dU;
+    seed ^= seed >> 15;
+    seed *= 0x846ca68bU;
+    seed ^= seed >> 16;
+    return static_cast<float>(seed & 0xFFFFFF) / 16777215.0f;
+}
+
+const TimeOfDayComponent* FindTime(const Deki::Object* object)
+{
+    if (!object)
+    {
+        return nullptr;
+    }
+    if (const TimeOfDayComponent* time = object->GetComponent<TimeOfDayComponent>())
+    {
+        return time;
+    }
+    for (const Deki::Object* child : object->GetChildren())
+    {
+        if (const TimeOfDayComponent* time = FindTime(child))
+        {
+            return time;
+        }
+    }
+    return nullptr;
+}
+
+template <typename T>
+const T* FindInScene(const Deki::Object* anyObject)
+{
+    const Deki::Scene* scene = anyObject ? anyObject->GetOwnerScene() : nullptr;
+    if (!scene)
+    {
+        return nullptr;
+    }
+    struct Search
+    {
+        static const T* In(const Deki::Object* object)
+        {
+            if (const T* found = object->GetComponent<T>())
+            {
+                return found;
+            }
+            for (const Deki::Object* child : object->GetChildren())
+            {
+                if (const T* found = In(child))
+                {
+                    return found;
+                }
+            }
+            return nullptr;
+        }
+    };
+    for (const Deki::Object* root : scene->GetObjects())
+    {
+        if (const T* found = Search::In(root))
+        {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+/// Whether the meshes are drawn on the GPU, where a shader can draw the sky.
+bool OnGpu(const Deki::Object* owner)
+{
+#ifdef DEKI_CAPABILITY_OPENGL
+    const Deki3D::Mesh3DSettings* settings = FindInScene<Deki3D::Mesh3DSettings>(owner);
+    return !settings || settings->renderer != Deki3D::Mesh3DRenderer::Software;
+#else
+    (void)owner;
+    return false;
+#endif
+}
+
+void SetTexture(Deki3D::Texture3D& texture, const uint8_t* pixels, int width, int widthShift, int height,
+                int heightShift)
+{
+    texture.pixels = pixels;
+    texture.format = Deki3D::TexelFormat::RGBA8888;
+    texture.width = static_cast<uint16_t>(width);
+    texture.height = static_cast<uint16_t>(height);
+    texture.widthShift = static_cast<uint8_t>(widthShift);
+    texture.heightShift = static_cast<uint8_t>(heightShift);
+    texture.filter = Deki::TextureFilter::Bilinear;
+    texture.revision = Deki3D::NextRevision();
+}
+
+}  // namespace
+
+SkyComponent::SkyComponent()
+{
+    // This package's sky.shader (its GUID comes from its path in the package).
+    highShader.guid = "46d0e9f3-8351-5cef-3595-79fa1a8d3b1b";
+    m_Mesh.layout = Deki3D::LayoutPNTC();
+    m_Mesh.indexBytes = 2;
+    m_Mesh.submeshes = m_Parts;
+    m_Mesh.submeshCount = 2;
+    m_Parts[0].materialIndex = 0;
+    m_Parts[1].materialIndex = 1;
+    for (Deki3D::Material3D& material : m_Materials)
+    {
+        material.shading = Deki3D::ShadingModel::Unlit;
+        // Seen from inside: every face shows.
+        material.doubleSided = true;
+    }
+}
+
+SkyComponent::~SkyComponent() = default;
+
+SkyQuality SkyComponent::DrawnQuality() const
+{
+    if (quality != SkyQuality::Auto)
+    {
+        return quality;
+    }
+#if defined(DEKI_SKY_QUALITY)
+    // A platform names its own, in its platform file: "DEKI_SKY_QUALITY=Mobile".
+    return SkyQuality::DEKI_SKY_QUALITY;
+#elif defined(DEKI_EDITOR)
+    return SkyQuality::High;
+#elif defined(DEKI_CAPABILITY_OPENGL)
+    // OpenGL ES runs on phones and handhelds, desktop OpenGL on desktops.
+    static const bool s_Small = []()
+    {
+        const std::shared_ptr<DekiGL::GLContext> context = DekiGL::SharedContext();
+        return !context || context->IsES();
+    }();
+    return s_Small ? SkyQuality::Mobile : SkyQuality::High;
+#else
+    return SkyQuality::Mobile;
+#endif
+}
+
+SkyComponent::Lighting SkyComponent::Look() const
+{
+    Lighting lighting;
+    // A Time of Day: its own object's first, else the scene's first.
+    const Deki::Scene* scene = GetOwner() ? GetOwner()->GetOwnerScene() : nullptr;
+    const TimeOfDayComponent* time = FindTime(GetOwner());
+    if (!time && scene)
+    {
+        for (const Deki::Object* root : scene->GetObjects())
+        {
+            if ((time = FindTime(root)) != nullptr)
+            {
+                break;
+            }
+        }
+    }
+    if (time)
+    {
+        lighting.sun = time->SunDirection();
+        lighting.moon = time->MoonDirection();
+        lighting.starAngle = time->StarAngle();
+        lighting.latitude = time->latitude * kDegrees;
+        lighting.north = time->north * kDegrees;
+        lighting.settings = time->Settings();
+        return lighting;
+    }
+    // No clock: the sun is where the scene's directional Light shines from.
+    lighting.sun = Deki::Vector3(0.0f, 0.70710678f, -0.70710678f);
+#ifdef DEKI_FEATURE_LIGHTS
+    static std::vector<const DekiRendering::Light*> s_Found;
+    DekiRendering::Light::InScene(scene, s_Found);
+    for (const DekiRendering::Light* light : s_Found)
+    {
+        if (light->type == DekiRendering::LightType::Directional)
+        {
+            const float yaw = light->yaw * kDegrees;
+            const float pitch = light->pitch * kDegrees;
+            lighting.sun =
+                Deki::Vector3(-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch));
+            break;
+        }
+    }
+#endif
+    lighting.moon = lighting.sun * -1.0f;
+    return lighting;
+}
+
+void SkyComponent::SetUpMesh(SkyQuality drawn)
+{
+    Deki3D::MeshComponent* mesh = GetOwner() ? GetOwner()->GetComponent<Deki3D::MeshComponent>() : nullptr;
+    if (!mesh)
+    {
+        return;
+    }
+    // The sky makes its own colours: nothing lights or tints them.
+    mesh->shading = Deki3D::ShadingModel::Unlit;
+    mesh->tintColor = Deki::Color(255, 255, 255);
+    mesh->castShadows = false;
+    const std::string& wanted = drawn == SkyQuality::High ? highShader.guid : std::string();
+    if (mesh->shader.guid != wanted)
+    {
+        mesh->shader.guid = wanted;
+        mesh->shader.ptr = nullptr;
+        mesh->shader.loadAttempted = false;
+    }
+}
+
+const Deki3D::Mesh3D* SkyComponent::ProvideMesh()
+{
+    if (!m_Built)
+    {
+        Prepare(Deki::Vector3(0.0f, 0.0f, 0.0f), 1.0f, 500.0f);
+    }
+    return m_Built ? &m_Mesh : nullptr;
+}
+
+const Deki3D::Mesh3D* SkyComponent::ProvideMeshSeen(const Deki3D::MeshView& view, float pixelsAcross)
+{
+    (void)pixelsAcross;
+    const float far = FarPlaneFrom(view.toClip, view.eye);
+    Prepare(view.eye, far > 0.0f ? far * kDomeShare : 1000.0f, view.pixelsAtOne);
+    return m_Built ? &m_Mesh : nullptr;
+}
+
+const Deki3D::Material3D* SkyComponent::ProvideMaterials(uint16_t& outCount)
+{
+    outCount = 2;
+    return m_Materials;
+}
+
+bool SkyComponent::MakeAirTextures()
+{
+    if (!m_AirPixels.Empty())
+    {
+        return true;
+    }
+    constexpr int kTw = AtmosphereTables::kTransmittanceWidth;
+    constexpr int kTh = AtmosphereTables::kTransmittanceHeight;
+    constexpr int kMw = AtmosphereTables::kMultipleWidth;
+    constexpr int kMh = AtmosphereTables::kMultipleHeight;
+    // The shader reads the multiple scattering table this many times
+    // brighter, to use more of each byte.
+    constexpr float kMultipleScale = 8.0f;
+    if (!m_AirPixels.Allocate(static_cast<size_t>(kTw * kTh + kMw * kMh) * 4, Deki::Memory::External))
+    {
+        return false;
+    }
+    const AtmosphereTables& tables = EarthAtmosphere().Tables();
+    uint8_t* out = m_AirPixels.Data();
+    const auto put = [&](const float* rgb, float scale)
+    {
+        for (int c = 0; c < 3; ++c)
+        {
+            *out++ = static_cast<uint8_t>(std::lround(std::min(std::max(rgb[c] * scale, 0.0f), 1.0f) * 255.0f));
+        }
+        *out++ = 255;
+    };
+    for (int row = 0; row < kTh; ++row)
+    {
+        for (int column = 0; column < kTw; ++column)
+        {
+            put(tables.transmittance[row][column], 1.0f);
+        }
+    }
+    for (int row = 0; row < kMh; ++row)
+    {
+        for (int column = 0; column < kMw; ++column)
+        {
+            put(tables.multiple[row][column], kMultipleScale);
+        }
+    }
+    SetTexture(m_Transmittance, m_AirPixels.Data(), kTw, 6, kTh, 5);
+    SetTexture(m_Multiple, m_AirPixels.Data() + kTw * kTh * 4, kMw, 5, kMh, 5);
+    return true;
+}
+
+void SkyComponent::MakeStars()
+{
+    const int32_t count = std::min(std::max(stars, 0), 4000);
+    if (static_cast<int32_t>(m_Stars.Count()) == count)
+    {
+        return;
+    }
+    m_Stars.Reset();
+    if (count == 0 || !m_Stars.Allocate(static_cast<size_t>(count), Deki::Memory::External))
+    {
+        return;
+    }
+    for (int32_t i = 0; i < count; ++i)
+    {
+        const uint32_t seed = static_cast<uint32_t>(i) * 4u;
+        Star& star = m_Stars[static_cast<size_t>(i)];
+        // Even over the sphere; mostly faint, a few bright.
+        star.ascension = Hash(seed) * 2.0f * kPi;
+        star.declination = std::asin(Hash(seed + 1) * 2.0f - 1.0f);
+        const float b = Hash(seed + 2);
+        star.brightness = 0.15f + 0.85f * b * b * b * b;
+        // From blue-white to a warm yellow.
+        const float warm = Hash(seed + 3);
+        star.tint = Pack(Deki::Vector3(0.80f, 0.86f, 1.0f) * (1.0f - warm) + Deki::Vector3(1.0f, 0.90f, 0.72f) * warm);
+    }
+}
+
+void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsAtOne)
+{
+    const Atmosphere& air = EarthAtmosphere();
+    const Lighting lighting = Look();
+    const Daylight light = DaylightAt(air, lighting.sun, lighting.moon, lighting.settings);
+
+    // High needs the GPU and the shader; without either it draws as Mobile.
+    SkyQuality drawn = DrawnQuality();
+    const char* why = nullptr;
+    if (drawn == SkyQuality::High)
+    {
+        why = !OnGpu(GetOwner())   ? "the meshes are drawn in software"
+              : !highShader.Get()  ? "its High Shader did not load"
+              : !MakeAirTextures() ? "there is no memory for its tables"
+                                   : nullptr;
+        if (why)
+        {
+            drawn = SkyQuality::Mobile;
+        }
+    }
+    if (drawn != m_BuiltQuality)
+    {
+        static const char* const kNames[] = { "Auto", "Mobile", "Medium", "High" };
+        if (why)
+        {
+            DEKI_LOG_WARNING("Sky: drawing at Mobile, not High: %s", why);
+        }
+        else
+        {
+            DEKI_LOG_INFO("Sky: drawing at %s", kNames[static_cast<int>(drawn)]);
+        }
+    }
+    SetUpMesh(drawn);
+
+    // The tables: the first one at once, later ones a few rows a frame.
+    bool changed = false;
+    const SkyTable::Moment moment{ lighting.sun.y, light.exposure };
+    const auto work = [&](SkyTable& table)
+    {
+        table.Aim(moment);
+        if (!table.HasFront())
+        {
+            return table.Work(air, kSteps, 0);
+        }
+        bool swapped = false;
+        const uint64_t start = Deki::Time::GetTimeUs();
+        while (table.Busy() && !swapped)
+        {
+            swapped = table.Work(air, kSteps, 1);
+            if (Deki::Time::GetTimeUs() - start > kWorkPerFrameUs)
+            {
+                break;
+            }
+        }
+        return swapped;
+    };
+    if (m_Corners.Resize(kCornerColumns, kCornerRows))
+    {
+        changed |= work(m_Corners);
+    }
+    if (drawn == SkyQuality::Medium && m_Table.Resize(kTableSide, kTableSide))
+    {
+        if (work(m_Table))
+        {
+            SetTexture(m_TableTexture, m_Table.Pixels(), kTableSide, kTableShift, kTableSide, kTableShift);
+            changed = true;
+        }
+    }
+    // A sky still being worked out comes in over the next frames, so a view
+    // that draws only on a change keeps drawing until it is shown.
+    if (m_Corners.Busy() || (drawn == SkyQuality::Medium && m_Table.Busy()))
+    {
+        Deki::Time::NoteTimeDrivenFrame();
+    }
+    if (!m_Corners.HasFront())
+    {
+        return;
+    }
+
+    const Deki::Mat4 turn = GetOwner() ? TurnOf(GetOwner()) : Deki::Mat4::Identity();
+    bool turned = false;
+    for (int c = 0; c < 3 && !turned; ++c)
+    {
+        for (int r = 0; r < 3; ++r)
+        {
+            turned |= turn.m[c][r] != m_BuiltTurn.m[c][r];
+        }
+    }
+    const bool rebuild =
+        !m_Built || changed || turned || drawn != m_BuiltQuality || (eye - m_BuiltEye).Length() > radius * 0.002f ||
+        std::fabs(radius - m_BuiltRadius) > m_BuiltRadius * 0.02f ||
+        std::fabs(pixelsAtOne - m_BuiltPixels) > m_BuiltPixels * 0.1f || lighting.sun.Dot(m_BuiltSun) < 1.0f - 1e-7f ||
+        std::fabs(light.night - m_BuiltNight) > 0.003f ||
+        (light.night > 0.0f && std::fabs(lighting.starAngle - m_BuiltStarAngle) > 0.0005f) ||
+        (drawn == SkyQuality::High && std::fabs(light.exposure - m_BuiltExposure) > m_BuiltExposure * 0.002f) ||
+        sunSize != m_BuiltSunSize || moonSize != m_BuiltMoonSize || stars != m_BuiltStars;
+    if (!rebuild)
+    {
+        return;
+    }
+    m_BuiltTurn = turn;
+    Build(eye, radius, pixelsAtOne, lighting, light, drawn);
+}
+
+void SkyComponent::Build(const Deki::Vector3& eye, float radius, float pixelsAtOne, const Lighting& lighting,
+                         const Daylight& light, SkyQuality drawn)
+{
+    MakeStars();
+    const Atmosphere& air = EarthAtmosphere();
+    const bool sunUp = lighting.sun.y > -0.02f && sunSize > 0.0f;
+    const bool moonUp = lighting.moon.y > -0.02f && moonSize > 0.0f;
+    const size_t starCount = light.night > 0.0f ? m_Stars.Count() : 0;
+
+    constexpr size_t kDomeVertices = static_cast<size_t>(kDomeColumns + 1) * kCornerRows;
+    constexpr size_t kDomeIndices = static_cast<size_t>(kDomeColumns) * (kCornerRows - 1) * 6;
+    constexpr size_t kDiskVertices = kDiskCorners + 1;
+    constexpr size_t kDiskIndices = kDiskCorners * 3;
+    const size_t vertexCount = kDomeVertices + 2 * kDiskVertices + starCount * 4;
+    const size_t indexCount = kDomeIndices + 2 * kDiskIndices + starCount * 6;
+    if (m_Vertices.Count() < vertexCount && !m_Vertices.Allocate(vertexCount, Deki::Memory::External))
+    {
+        m_Built = false;
+        return;
+    }
+    if (m_Indices.Count() < indexCount && !m_Indices.Allocate(indexCount, Deki::Memory::External))
+    {
+        m_Built = false;
+        return;
+    }
+    const Deki::Mat4& turn = m_BuiltTurn;
+    Deki3D::VertexPNTC* vertex = m_Vertices.Data();
+    uint16_t* index = m_Indices.Data();
+    uint16_t next = 0;
+
+    Deki::Vector3 towardSun;
+    Deki::Vector3 side;
+    SunFrame(lighting.sun, towardSun, side);
+    const auto skyAt = [&](const Deki::Vector3& direction)
+    {
+        float across = 0.0f;
+        float up = 0.0f;
+        GridPlace(direction, towardSun, side, across, up);
+        return m_Corners.Sample(across, up);
+    };
+    const auto put = [&](const Deki::Vector3& direction, float distance, float u, float v, uint32_t colour)
+    {
+        const Deki::Vector3 own = Unturn(turn, direction);
+        vertex->position = eye + own * distance;
+        vertex->normal = own;
+        vertex->u = u;
+        vertex->v = v;
+        vertex->color = colour;
+        ++vertex;
+        return next++;
+    };
+
+    // The dome. Mobile: each corner the sky's colour there. Medium: where
+    // the corner is in the table. High: the sun and how bright the sky is,
+    // the same at every corner, for the shader.
+    const float sunAzimuth = std::atan2(lighting.sun.x, -lighting.sun.z);
+    const float sunElevation = std::asin(std::min(std::max(lighting.sun.y, -1.0f), 1.0f));
+    const float stop = std::min(std::max((std::log2(light.exposure) - kLowestStop) / kStops, 0.0f), 1.0f);
+    const uint32_t code = static_cast<uint32_t>(std::lround(stop * 65535.0f));
+    const uint32_t highColour =
+        (code >> 8) | (code & 0xFF) << 8 | static_cast<uint32_t>(std::lround(light.night * 255.0f)) << 16 | 0xFF000000u;
+    for (int row = 0; row < kCornerRows; ++row)
+    {
+        const float up = static_cast<float>(row) / static_cast<float>(kCornerRows - 1);
+        for (int column = 0; column <= kDomeColumns; ++column)
+        {
+            const int fromSun = std::abs(column - kDomeColumns / 2);
+            const float across = static_cast<float>(column - kDomeColumns / 2) / static_cast<float>(kDomeColumns / 2);
+            const Deki::Vector3 direction = GridDirection(across, up, towardSun, side);
+            if (drawn == SkyQuality::High)
+            {
+                put(direction, radius, sunAzimuth, sunElevation, highColour);
+            }
+            else if (drawn == SkyQuality::Medium)
+            {
+                const float u = (std::fabs(across) * (kTableSide - 1) + 0.5f) / kTableSide;
+                const float v = (up * (kTableSide - 1) + 0.5f) / kTableSide;
+                put(direction, radius, u, v, 0xFFFFFFFFu);
+            }
+            else
+            {
+                put(direction, radius, 0.0f, 0.0f, m_Corners.At(fromSun, row));
+            }
+        }
+    }
+    for (int row = 0; row + 1 < kCornerRows; ++row)
+    {
+        for (int column = 0; column < kDomeColumns; ++column)
+        {
+            const uint16_t a = static_cast<uint16_t>(row * (kDomeColumns + 1) + column);
+            const uint16_t b = static_cast<uint16_t>(a + 1);
+            const uint16_t c = static_cast<uint16_t>(a + kDomeColumns + 1);
+            const uint16_t d = static_cast<uint16_t>(c + 1);
+            *index++ = a;
+            *index++ = c;
+            *index++ = b;
+            *index++ = b;
+            *index++ = c;
+            *index++ = d;
+        }
+    }
+    m_Parts[0].firstIndex = 0;
+    m_Parts[0].indexCount = static_cast<uint32_t>(kDomeIndices);
+
+    // The disks: a fan each, its middle brighter than its edge, laid over the
+    // sky behind it.
+    const float inside = radius * kInside;
+    const auto disk =
+        [&](const Deki::Vector3& toward, float halfAngle, const Deki::Vector3& middle, const Deki::Vector3& edge)
+    {
+        Deki::Vector3 a;
+        Deki::Vector3 b;
+        Across(toward, a, b);
+        const Deki::Vector3 behind = skyAt(toward);
+        const uint16_t centre = put(toward, inside, 0.0f, kOwnColour, Pack(behind + middle));
+        const float spread = std::tan(halfAngle);
+        for (int k = 0; k < kDiskCorners; ++k)
+        {
+            const float angle = static_cast<float>(k) * 2.0f * kPi / static_cast<float>(kDiskCorners);
+            const Deki::Vector3 out = (toward + (a * std::cos(angle) + b * std::sin(angle)) * spread).Normalized();
+            put(out, inside, 0.0f, kOwnColour, Pack(behind + edge));
+        }
+        for (int k = 0; k < kDiskCorners; ++k)
+        {
+            *index++ = centre;
+            *index++ = static_cast<uint16_t>(centre + 1 + k);
+            *index++ = static_cast<uint16_t>(centre + 1 + (k + 1) % kDiskCorners);
+        }
+    };
+    const uint32_t firstSmall = static_cast<uint32_t>(index - m_Indices.Data());
+    if (sunUp)
+    {
+        const Deki::Vector3 through = air.Transmittance(Atmosphere::kViewHeight, lighting.sun.y);
+        disk(lighting.sun, kSunHalfAngle * sunSize, ToDisplay(through, kSunDisk), ToDisplay(through * 0.7f, kSunDisk));
+    }
+    if (moonUp)
+    {
+        // Pale by day, bright at night, dimmer low down.
+        const float through = Luminance(air.Transmittance(Atmosphere::kViewHeight, lighting.moon.y)) /
+                              Luminance(air.Transmittance(Atmosphere::kViewHeight, 1.0f));
+        const float shows = (0.25f + 0.65f * light.night) * through;
+        disk(lighting.moon, kMoonHalfAngle * moonSize, Deki::Vector3(0.92f, 0.93f, 0.97f) * shows,
+             Deki::Vector3(0.80f, 0.81f, 0.86f) * shows);
+    }
+
+    // The stars, on the celestial sphere turned for the time, each a square
+    // a pixel or two across facing the eye.
+    const float pixel = pixelsAtOne > 0.0f ? 1.0f / pixelsAtOne : 0.002f;
+    for (size_t i = 0; i < starCount; ++i)
+    {
+        const Star& star = m_Stars[i];
+        const SkyPlace place = PlaceInSky(lighting.starAngle - star.ascension, star.declination, lighting.latitude);
+        if (place.elevation <= 0.0f)
+        {
+            continue;
+        }
+        const Deki::Vector3 toward = DirectionOf(place, lighting.north);
+        const float through = Luminance(air.Transmittance(Atmosphere::kViewHeight, toward.y));
+        const Deki::Vector3 shine = Unpack(star.tint) * (star.brightness * light.night * through);
+        if (Luminance(shine) < 0.02f)
+        {
+            continue;
+        }
+        Deki::Vector3 a;
+        Deki::Vector3 b;
+        Across(toward, a, b);
+        const float half = (0.55f + 0.5f * star.brightness) * pixel;
+        const uint32_t colour = Pack(skyAt(toward) + shine);
+        const uint16_t first = next;
+        put((toward + (a + b) * half).Normalized(), inside, 0.0f, kOwnColour, colour);
+        put((toward + (a - b) * half).Normalized(), inside, 0.0f, kOwnColour, colour);
+        put((toward - (a + b) * half).Normalized(), inside, 0.0f, kOwnColour, colour);
+        put((toward - (a - b) * half).Normalized(), inside, 0.0f, kOwnColour, colour);
+        *index++ = first;
+        *index++ = static_cast<uint16_t>(first + 1);
+        *index++ = static_cast<uint16_t>(first + 2);
+        *index++ = first;
+        *index++ = static_cast<uint16_t>(first + 2);
+        *index++ = static_cast<uint16_t>(first + 3);
+    }
+    m_Parts[1].firstIndex = firstSmall;
+    m_Parts[1].indexCount = static_cast<uint32_t>(index - m_Indices.Data()) - firstSmall;
+
+    // The materials: Medium's dome reads its table, High's shader the air's.
+    m_Materials[0].texture = drawn == SkyQuality::Medium ? &m_TableTexture : nullptr;
+    for (const Deki3D::Texture3D*& texture : m_Materials[0].shaderTextures)
+    {
+        texture = nullptr;
+    }
+    if (drawn == SkyQuality::High)
+    {
+        m_Materials[0].shaderTextures[0] = &m_Transmittance;
+        m_Materials[0].shaderTextures[1] = &m_Multiple;
+    }
+
+    m_Mesh.vertices = m_Vertices.Data();
+    m_Mesh.vertexCount = next;
+    m_Mesh.indices = m_Indices.Data();
+    m_Mesh.indexCount = static_cast<uint32_t>(index - m_Indices.Data());
+    m_Mesh.boundsMin = eye - Deki::Vector3(radius, radius, radius);
+    m_Mesh.boundsMax = eye + Deki::Vector3(radius, radius, radius);
+    // Changes as often as the eye moves: sent again each draw rather than
+    // kept, so nothing piles up on the GPU.
+    m_Mesh.revision = 0;
+
+    m_Built = true;
+    m_BuiltEye = eye;
+    m_BuiltRadius = radius;
+    m_BuiltPixels = pixelsAtOne;
+    m_BuiltSun = lighting.sun;
+    m_BuiltNight = light.night;
+    m_BuiltStarAngle = lighting.starAngle;
+    m_BuiltSunSize = sunSize;
+    m_BuiltMoonSize = moonSize;
+    m_BuiltStars = stars;
+    m_BuiltExposure = light.exposure;
+    m_BuiltQuality = drawn;
+}
+
+}  // namespace DekiSky

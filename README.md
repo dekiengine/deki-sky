@@ -1,0 +1,96 @@
+# deki-sky
+
+> **Experimental.** New and unreleased. Settings may change.
+
+A sky and a time of day for the Deki engine. The sky is worked out from how
+air and haze scatter sunlight, so it is blue at noon, orange and pink at
+sunset, and dark blue under the moon at night. The Time of Day moves the sun
+and lights the scene to match.
+
+Part of [Deki Engine](https://github.com/dekiengine/deki-engine). Needs
+[deki-3d](https://github.com/dekiengine/deki-3d), which draws the sky, and
+[deki-rendering](https://github.com/dekiengine/deki-rendering) for the lights.
+
+## Using it
+
+1. Add an object with a **Mesh** and a **Sky**. The sky is drawn behind
+   everything, just inside the camera's far plane, wherever the camera goes.
+2. Add a **Time of Day** anywhere in the scene, a directional **Light** for the
+   sun and an ambient **Light** for the sky's light.
+3. Set the **Hour**. Press Play and the clock runs.
+
+Without a Time of Day the sky follows the scene's directional Light, so you can
+also point the sun by hand.
+
+The Sky sets up the Mesh beside it: unlit, untinted, casting no shadows, and
+with the High shader when it draws at High.
+
+## Time of Day
+
+| Setting | What it does |
+|---|---|
+| Hour | The time, 0 to 24. |
+| Day Length | Real minutes a whole day takes while the game runs. 0 stops the clock. |
+| Day Of Year | 1 to 365. Days are longer in summer. |
+| Latitude | Degrees north of the equator; south is below 0. |
+| North | Which way north is, in degrees round the vertical axis (0 is -Z). |
+| Sun Light | The directional Light that is the sun by day and the moon by night. Empty takes the scene's first. |
+| Ambient Light | The ambient Light that is the sky's light. Empty takes the scene's first. |
+| Sun Strength, Ambient Strength | The two lights' intensity with the sun high. |
+| Night Brightness | How far the eye adjusts in the dark: at most this many times brighter. 1 keeps the night as dark as it is. |
+
+The sun's light gets weaker and warmer as it sinks, and the ambient light
+takes the sky's colour. After sunset the same Light becomes the moon, so
+shadows carry on at night. The moon is full, opposite the sun.
+
+Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
+
+## Sky
+
+| Setting | What it does |
+|---|---|
+| Quality | Mobile, Medium, High or Auto (below). |
+| Sun Size, Moon Size | The disks, times their real size. |
+| Stars | How many stars come out at night. |
+| High Shader | The shader High draws with: `shaders/sky.shader` from this package, or your own copy. |
+
+### Quality
+
+| Quality | How | Cost |
+|---|---|---|
+| Mobile | The sky's colour at the corners of a dome, worked out on the CPU. The GPU only blends corner colours. | Made for a one-core GPU. On the Anbernic RG40XX H (Mali-G31, 640x480) it adds about 0.1 million GPU cycles a frame, about 0.15 ms; the terrain scene stays at 60 fps. |
+| Medium | A 32 x 32 table of the sky, worked out on the CPU, read once a pixel. | The same on the RG40XX H: within its measuring noise of Mobile. |
+| High | The light through the air worked out for every pixel on the GPU, from two small tables. | A desktop GPU's work. On the RG40XX H it adds about 39 million cycles a frame, 60 ms: 18 fps. |
+
+**Auto** takes the platform's `DEKI_SKY_QUALITY` define when it has one
+(`"defines": ["DEKI_SKY_QUALITY=Mobile"]` in a platform file), else High in the
+editor and on desktop OpenGL, and Mobile on OpenGL ES and boards without a GPU.
+
+Every level draws the sun and the moon as small disks and the stars as tiny
+squares, so they look the same everywhere. When the sky changes (the sun
+moves, the eye adjusts) the CPU works out the new sky a few rows a frame,
+about 1.5 ms at most, and shows it when it is done.
+
+A board drawing in software draws Mobile, with flat colour on each triangle.
+
+## How it works
+
+The model is Hillaire's (EGSR 2020, "A Scalable and Production Ready Sky and
+Atmosphere Rendering Technique"): air scatters blue light the most (Rayleigh),
+haze glows round the sun (Mie), ozone takes a little orange out, and light
+scattered more than once comes from a small table. Lengths are the Earth's.
+
+Two tables are built from that maths ahead of time and live in the package
+(`AtmosphereTables.inl`): how much light is left after crossing the air
+from any height at any angle, and the light scattered more than once. They
+cost a game no start-up time and no RAM. After changing the maths, write them
+again by running the tests with `DEKI_SKY_WRITE_TABLES` set to the file.
+
+The sky is drawn after the scene's other meshes (deki-3d draws a mesh source
+that says it is a backdrop last in its batch), so a GPU skips the sky's pixels
+the ground and trees hide. Nothing in it throws pixels away, so a tiled GPU
+keeps hiding pixels it does not need.
+
+## Tests
+
+`tests/` holds the sun's path, the air, the day's light and the sky's tables.

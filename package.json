@@ -1,0 +1,32 @@
+{
+  "id": "deki-sky",
+  "displayName": "Sky and Time of Day",
+  "minEngine": "0.40.0",
+  "tags": [
+    "transform_3d"
+  ],
+  "buildDefine": "DEKI_PACKAGE_SKY",
+  "capabilityDefines": [
+    "opengl"
+  ],
+  "filtersTexturesWith": [
+    "opengl"
+  ],
+  "requires": [
+    "deki-rendering",
+    "deki-3d"
+  ],
+  "features": [
+    {
+      "id": "sky",
+      "displayName": "Sky",
+      "buildDefine": "DEKI_FEATURE_SKY",
+      "defaultEnabled": true,
+      "componentTypes": [
+        "SkyComponent",
+        "TimeOfDayComponent"
+      ]
+    }
+  ],
+  "dependencies": {}
+}
