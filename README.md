@@ -74,18 +74,25 @@ and lays it over each pixel with one blend, custom shaders included.
 
 ### Clouds
 
-One layer of heaped clouds, 1.5 km up, drifting with the wind. Their shape
-is made once: soft noise for where they are, round billows for their edges.
-The CPU lights them, a few rows a frame, as the sun or the moon moves,
-following the beam through the clouds on its way, in the sky's own light. So
-they are white at noon, a little greyer where thick, orange and pink as the
-sun sets, pink underneath just after, and grey against the stars by
-moonlight, and always sit right against the sky.
+A field of heaped clouds laid over the sky dome, drifting with the wind.
+They shrink and flatten towards the horizon, as clouds do, without the
+streaks a flat layer smears there.
 
-A pixel reads the lit image and a small image of billows once each: the
-billows wear the edges into puffs, and drift a little slower than the
-clouds, so the edges change as they go. Thin cloud near the sun or the moon
-glows. They pass in front of the sun, the moon and the stars.
+Their shape is made once, as Horizon Zero Dawn's clouds are: soft noise
+swelled out by packed round billows (Perlin-Worley), stored as each place's
+rank, so the cover is only a threshold. A finer read of the same map wears
+the edges into cauliflower puffs and drifts a little slower than the clouds,
+so the edges change as they go.
+
+Each pixel is lit towards the sun's (or the moon's) place on the dome, from
+one more read of the map that way: the light that gets through the cloud
+(Beer's law, and a share that gets deeper by scattering many times), the
+silver lining looking towards the light, darker edges turned to it (the
+powder effect), and the sky's and the ground's light on the rest. The light
+is the sky's own and is tone mapped with it, so clouds are white at noon,
+grey with gold and orange edges at sunset, dark against the glow at dusk
+and grey by moonlight. Thin cloud lets the sky through. They pass in front
+of the sun, the moon and the stars.
 
 ### Quality
 

@@ -44,7 +44,7 @@ public:
 
     DEKI_TOOLTIP("How the sky is drawn. Mobile colours the corners of a dome and costs almost nothing to draw, for a "
                  "handheld. Medium reads a table of the sky for each pixel. High works the light through the air out "
-                 "for each pixel on the GPU. Clouds add two image reads a pixel. Auto takes the platform's "
+                 "for each pixel on the GPU. Clouds add three image reads a pixel. Auto takes the platform's "
                  "DEKI_SKY_QUALITY define, else High on a desktop and Mobile on OpenGL ES and boards without a GPU.")
     DEKI_EXPORT
     SkyQuality quality = SkyQuality::Auto;
@@ -162,7 +162,8 @@ private:
     Deki3D::Texture3D m_Multiple;
     CloudLayer m_Clouds;
     Deki3D::Texture3D m_CloudTexture;
-    Deki3D::Texture3D m_BillowTexture;
+    uint8_t m_CloudLight[CloudLayer::kLightTexels * 4] = {};
+    Deki3D::Texture3D m_CloudLightTexture;
 
     struct Star
     {

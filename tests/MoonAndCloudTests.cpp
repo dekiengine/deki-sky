@@ -1,9 +1,9 @@
 // The moon and the clouds: a new moon sits by the sun and a full moon
 // opposite it, the moon rises about 50 minutes later each day, a half moon
 // gives about a tenth of a full one's light; the clouds' noise and billows
-// tile, no cover makes a clear sky and full cover an overcast one, the side
-// of a cloud turned from the sun is darker, thick cloud is greyer than thin
-// under a high sun, and a sun just under the horizon lights the bases.
+// tile, a cover is the share of the sky they cover, a high sun lights them
+// white and a low one orange, and the map knows how thick they are round a
+// place.
 
 #include "CloudLayer.h"
 #include "SunPath.h"
@@ -88,138 +88,96 @@ TEST(Clouds, TheNoiseTiles)
     }
 }
 
-/// The share of the layer the clouds cover with `cover`.
-float Covered(DekiSky::CloudLayer& layer, float cover)
+/// The share of the map that is cloud with `cover`.
+float Covered(const DekiSky::CloudLayer& layer, float cover)
 {
-    DekiSky::CloudLayer::Light light;
-    light.cover = cover;
-    layer.Aim(light);
-    layer.Work(0);
-    float sum = 0.0f;
+    int cloud = 0;
     for (int y = 0; y < DekiSky::CloudLayer::kSide; ++y)
     {
         for (int x = 0; x < DekiSky::CloudLayer::kSide; ++x)
         {
-            sum += layer.CoverAt(x, y);
+            cloud += layer.RankAt(x, y) > 1.0f - cover ? 1 : 0;
         }
     }
-    return sum / static_cast<float>(DekiSky::CloudLayer::kSide * DekiSky::CloudLayer::kSide);
+    return static_cast<float>(cloud) / static_cast<float>(DekiSky::CloudLayer::kSide * DekiSky::CloudLayer::kSide);
 }
 
-TEST(Clouds, NoCoverIsAClearSkyAndFullCoverOvercast)
+TEST(Clouds, ACoverIsTheShareOfTheSkyTheyCover)
 {
     const std::unique_ptr<DekiSky::CloudLayer> layer = std::make_unique<DekiSky::CloudLayer>();
     ASSERT_TRUE(layer->Make());
     EXPECT_EQ(Covered(*layer, 0.0f), 0.0f);
-    // About the share asked for.
-    EXPECT_NEAR(Covered(*layer, 0.4f), 0.4f, 0.05f);
-    EXPECT_GT(Covered(*layer, 1.0f), 0.95f);
+    EXPECT_NEAR(Covered(*layer, 0.4f), 0.4f, 0.02f);
+    EXPECT_GT(Covered(*layer, 1.0f), 0.99f);
 }
 
-TEST(Clouds, TheSideTurnedFromTheSunIsDarker)
+/// A light texel's colour as the shaders decode it.
+Deki::Vector3 Decoded(const uint8_t* texels, int texel)
 {
-    const std::unique_ptr<DekiSky::CloudLayer> layer = std::make_unique<DekiSky::CloudLayer>();
-    ASSERT_TRUE(layer->Make());
-    DekiSky::CloudLayer::Light light;
-    light.toward = Deki::Vector3(1.0f, 0.2f, 0.0f).Normalized();
-    light.beam = Deki::Vector3(1.0f, 0.8f, 0.6f);
-    light.sky = Deki::Vector3(0.03f, 0.05f, 0.1f);
-    // Dim enough that no colour reaches white, where shades would merge.
-    light.exposure = 6.0f;
-    light.cover = 0.6f;
-    layer->Aim(light);
-    layer->Work(0);
-    // Along each row, cloud texels whose way to the sun (+X) is clear are
-    // brighter on the whole than ones with cloud in the way.
-    float clear = 0.0f;
-    float shaded = 0.0f;
-    int clearCount = 0;
-    int shadedCount = 0;
-    const uint8_t* pixels = layer->Pixels();
-    for (int y = 0; y < DekiSky::CloudLayer::kSide; ++y)
+    const auto one = [&](int channel)
     {
-        for (int x = 0; x < DekiSky::CloudLayer::kSide; ++x)
-        {
-            if (layer->CoverAt(x, y) < 0.9f)
-            {
-                continue;
-            }
-            const float red = pixels[(y * DekiSky::CloudLayer::kSide + x) * 4] / 255.0f;
-            if (layer->CoverAt(x + 3, y) < 0.05f)
-            {
-                clear += red;
-                ++clearCount;
-            }
-            else if (layer->CoverAt(x + 3, y) > 0.9f)
-            {
-                shaded += red;
-                ++shadedCount;
-            }
-        }
-    }
-    ASSERT_GT(clearCount, 10);
-    ASSERT_GT(shadedCount, 10);
-    EXPECT_GT(clear / clearCount, shaded / shadedCount * 1.1f);
+        const float root = static_cast<float>(texels[texel * 4 + channel]) / 255.0f;
+        return root * root * DekiSky::CloudLayer::kLightRange;
+    };
+    return Deki::Vector3(one(0), one(1), one(2));
 }
 
-/// How bright the layer's cloud is on the whole, red green and blue added,
-/// over texels whose shape is between `from` and `to` (0 to 255).
-float BrightnessOf(const DekiSky::CloudLayer& layer, int from, int to)
+TEST(Clouds, AHighSunsLightIsWhiteAndALowSunsOrange)
 {
-    float sum = 0.0f;
-    int count = 0;
-    const uint8_t* pixels = layer.Pixels();
-    for (int y = 0; y < DekiSky::CloudLayer::kSide; ++y)
-    {
-        for (int x = 0; x < DekiSky::CloudLayer::kSide; ++x)
-        {
-            const int shape = layer.ShapeAt(x, y);
-            if (shape >= from && shape <= to)
-            {
-                const uint8_t* texel = pixels + (y * DekiSky::CloudLayer::kSide + x) * 4;
-                sum += static_cast<float>(texel[0] + texel[1] + texel[2]) / 765.0f;
-                ++count;
-            }
-        }
-    }
-    return count > 0 ? sum / static_cast<float>(count) : 0.0f;
-}
-
-TEST(Clouds, ThickCloudIsGreyerThanThinUnderAHighSun)
-{
-    const std::unique_ptr<DekiSky::CloudLayer> layer = std::make_unique<DekiSky::CloudLayer>();
-    ASSERT_TRUE(layer->Make());
     DekiSky::CloudLayer::Light light;
-    light.toward = Deki::Vector3(0.3f, 0.9f, 0.0f).Normalized();
-    light.exposure = 6.0f;
+    uint8_t texels[DekiSky::CloudLayer::kLightTexels * 4];
+    DekiSky::CloudLayer::LightTexels(light, texels);
+    const Deki::Vector3 noon = Decoded(texels, 0);
+    EXPECT_NEAR(noon.x / noon.z, 1.0f, 0.05f);
+    light.beam = Deki::Vector3(0.54f, 0.23f, 0.05f);
+    DekiSky::CloudLayer::LightTexels(light, texels);
+    const Deki::Vector3 sunset = Decoded(texels, 0);
+    EXPECT_GT(sunset.x, sunset.y * 2.0f);
+    EXPECT_GT(sunset.y, sunset.z * 2.0f);
+}
+
+TEST(Clouds, TheLightTexelsSayWhereTheLightIsAndTheCover)
+{
+    DekiSky::CloudLayer::Light light;
+    light.toward = Deki::Vector3(0.6f, 0.8f, 0.0f);
     light.cover = 0.3f;
-    layer->Aim(light);
-    layer->Work(0);
-    // The edges of a 30% cover are a little over the shape's 70th
-    // percentile; its thickest parts near the top.
-    const float thin = BrightnessOf(*layer, 180, 195);
-    const float thick = BrightnessOf(*layer, 248, 255);
-    EXPECT_LT(thick, thin * 0.97f);
+    uint8_t texels[DekiSky::CloudLayer::kLightTexels * 4];
+    DekiSky::CloudLayer::LightTexels(light, texels);
+    EXPECT_NEAR(texels[8] / 255.0f * 2.0f - 1.0f, 0.6f, 0.01f);
+    EXPECT_NEAR(texels[9] / 255.0f * 2.0f - 1.0f, 0.8f, 0.01f);
+    EXPECT_NEAR(texels[10] / 255.0f * 2.0f - 1.0f, 0.0f, 0.01f);
+    EXPECT_NEAR(texels[11] / 255.0f, 0.3f, 0.01f);
 }
 
-TEST(Clouds, ASunJustUnderTheHorizonLightsTheBases)
+TEST(Clouds, ThickCloudsAreThickerAroundToo)
 {
+    // The blurred channels follow the shape: where the shape ranks high, so
+    // does what is round it.
     const std::unique_ptr<DekiSky::CloudLayer> layer = std::make_unique<DekiSky::CloudLayer>();
     ASSERT_TRUE(layer->Make());
-    DekiSky::CloudLayer::Light light;
-    light.beam = Deki::Vector3(0.5f, 0.2f, 0.05f);
-    light.sky = Deki::Vector3(0.015f, 0.02f, 0.03f);
-    light.exposure = 90.0f;
-    light.cover = 0.5f;
-    light.toward = Deki::Vector3(1.0f, 0.06f, 0.0f).Normalized();
-    layer->Aim(light);
-    layer->Work(0);
-    const float above = BrightnessOf(*layer, 200, 255);
-    light.toward = Deki::Vector3(1.0f, -0.01f, 0.0f).Normalized();
-    layer->Aim(light);
-    layer->Work(0);
-    const float under = BrightnessOf(*layer, 200, 255);
-    EXPECT_GT(under, above * 1.2f);
+    float high = 0.0f;
+    float low = 0.0f;
+    int highCount = 0;
+    int lowCount = 0;
+    const uint8_t* pixels = layer->Pixels();
+    for (int i = 0; i < DekiSky::CloudLayer::kSide * DekiSky::CloudLayer::kSide; ++i)
+    {
+        const uint8_t rank = pixels[i * 4];
+        const float around = static_cast<float>(pixels[i * 4 + 2]) / 255.0f;
+        if (rank > 230)
+        {
+            high += around;
+            ++highCount;
+        }
+        else if (rank < 25)
+        {
+            low += around;
+            ++lowCount;
+        }
+    }
+    ASSERT_GT(highCount, 100);
+    ASSERT_GT(lowCount, 100);
+    EXPECT_GT(high / static_cast<float>(highCount), low / static_cast<float>(lowCount) + 0.2f);
 }
 
 }  // namespace

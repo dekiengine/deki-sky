@@ -355,7 +355,7 @@ void SkyComponent::SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& ligh
         mesh->shader.loadAttempted = false;
     }
     // uParams: at High the moon, as long as its light is a share of a full
-    // moon's; else the key light, which the clouds' edges glow round.
+    // moon's; else the key light.
     const Deki::Vector3 params = drawn == SkyQuality::High ? lighting.moon * (lighting.moonShare / kMoonShare) : key;
     if (mesh->shaderParams != params)
     {
@@ -499,7 +499,7 @@ void SkyComponent::SetUpMaterials(SkyQuality drawn, bool cloudy)
         if (cloudy)
         {
             material.shaderTextures[2] = &m_CloudTexture;
-            material.shaderTextures[3] = &m_BillowTexture;
+            material.shaderTextures[3] = &m_CloudLightTexture;
         }
     }
     if (drawn == SkyQuality::High)
@@ -592,10 +592,11 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
     }
     if (cloudy)
     {
-        if (!m_BillowTexture.pixels)
+        if (!m_CloudTexture.pixels)
         {
-            SetTexture(m_BillowTexture, m_Clouds.DetailPixels(), CloudLayer::kDetailSide, CloudLayer::kDetailShift,
-                       CloudLayer::kDetailSide, CloudLayer::kDetailShift, Deki::TextureFilter::Trilinear);
+            // Mipmapped: towards the horizon a pixel covers many texels.
+            SetTexture(m_CloudTexture, m_Clouds.Pixels(), CloudLayer::kSide, CloudLayer::kShift, CloudLayer::kSide,
+                       CloudLayer::kShift, Deki::TextureFilter::Trilinear);
         }
         // The key light's beam at the clouds, for each colour a share of a
         // high sun's there: the eye takes daylight as white, so clouds under
@@ -609,25 +610,28 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
         lit.beam =
             Deki::Vector3(beam.x / white.x, beam.y / white.y, beam.z / white.z) * (moonKey ? lighting.moonShare : 1.0f);
         lit.sky = air.SkyIrradiance(lighting.sun.y) + air.SkyIrradiance(lighting.moon.y) * lighting.moonShare;
+        // The glow just over the horizon under the key light, which lights
+        // the clouds' sides turned to it after sunset.
+        const Deki::Vector3 level(key.x, 0.0f, key.z);
+        const Deki::Vector3 under = level.Length() > 1e-4f
+                                        ? level.Normalized() * 0.995f + Deki::Vector3(0.0f, 0.0998f, 0.0f)
+                                        : Deki::Vector3(0, 1, 0);
+        lit.glow = SkyRadiance(air, under, lighting.sun, lighting.moon, lighting.moonShare, 8);
         lit.exposure = light.exposure;
         lit.cover = clouds;
-        m_Clouds.Aim(lit);
-        bool swapped = !m_Clouds.HasFront() && m_Clouds.Work(0);
-        while (m_Clouds.Busy() && !swapped && inBudget())
+        uint8_t texels[CloudLayer::kLightTexels * 4];
+        CloudLayer::LightTexels(lit, texels);
+        if (!m_CloudLightTexture.pixels || !std::equal(texels, texels + sizeof(texels), m_CloudLight))
         {
-            swapped = m_Clouds.Work(8);
-        }
-        if (swapped)
-        {
-            // Mipmapped: towards the horizon a pixel covers many texels.
-            SetTexture(m_CloudTexture, m_Clouds.Pixels(), CloudLayer::kSide, CloudLayer::kShift, CloudLayer::kSide,
-                       CloudLayer::kShift, Deki::TextureFilter::Trilinear);
+            std::copy(texels, texels + sizeof(texels), m_CloudLight);
+            SetTexture(m_CloudLightTexture, m_CloudLight, CloudLayer::kLightTexels, 2, 1, 0,
+                       Deki::TextureFilter::Point);
         }
     }
-    SetUpMaterials(drawn, cloudy && m_Clouds.HasFront());
+    SetUpMaterials(drawn, cloudy);
     // A sky still being worked out comes in over the next frames, so a view
     // that draws only on a change keeps drawing until it is shown.
-    if (m_Corners.Busy() || (drawn == SkyQuality::Medium && m_Table.Busy()) || (cloudy && m_Clouds.Busy()))
+    if (m_Corners.Busy() || (drawn == SkyQuality::Medium && m_Table.Busy()))
     {
         Deki::Time::NoteTimeDrivenFrame();
     }

@@ -1,24 +1,29 @@
 #pragma once
 
-// A layer of clouds, as a tiling image the sky's shaders read: the clouds'
-// colour, lit by the sun or the moon (rgb), and how much of the sky they
-// cover (a). Their shape is made once; their light is worked out again, a
-// few rows a frame, when the light or the cover changes, so a pixel only
-// reads the image and lays it over the sky.
+// The clouds, as a map laid over the sky dome and the few colours that light
+// it. The sky's shaders read both; the map is made once, and the colours are
+// worked out again each frame on the CPU, which costs nothing.
 //
-// The shape is heaped: soft noise for where the clouds are, round billows
-// for their edges. Each texel is a column of cloud, thicker where the shape
-// is higher. The light is worked out as clouds are lit: the sun's beam is
-// followed up through the columns on its way, so thick clouds are a little
-// greyer underneath and their sides turned to the sun are bright, a low sun
-// leaves their bases to the sky's light, and a sun just under the horizon
-// lights the bases from below, orange and pink. The colours
-// are in the sky's own light, drawn as the sky is (Daylight.h), so clouds
-// always sit right against it, by day and by night.
+// The map is laid on the dome by direction: a direction (x, y, z) is at
+// (x, z) / (y + kDomeLift) * kDomeScale in it. A flat layer overhead would
+// be (x, z) / y: clouds shrink and flatten towards the horizon, as they do,
+// but smear into streaks there. kDomeLift keeps most of that perspective
+// and stops the smear.
 //
-// A second, smaller image of billows is read at a finer scale to wear the
-// edges away into puffs; it drifts a little slower than the clouds, so the
-// edges change as they go. The insides stay smooth, as real clouds look.
+// The shape is Perlin-Worley noise, as Horizon Zero Dawn's clouds are made:
+// soft noise swelled out by packed round billows, so the clouds come in
+// heaps with cauliflower edges. Each texel holds how its shape ranks among
+// all of them (red), so the cloud cover is only a threshold: a cover of 0.3
+// keeps the top 30%. Green and blue hold the same, blurred a little and
+// more: the shaders read them for how thick the cloud is round a place.
+//
+// The shaders wear the edges with the same map read finer (Horizon Zero
+// Dawn's erosion), drifting a little slower than the clouds so the edges
+// change as the wind carries them, and light each pixel towards the sun's
+// (or the moon's) place on the dome, from one more read of the map that way: the light that comes
+// through the cloud (Beer's law), brighter looking towards the light (the
+// silver lining), dark edges facing it (the powder effect), and the sky's
+// light, less where the cloud is thick.
 
 #include "Daylight.h"
 #include "DekiSkyAPI.h"
@@ -34,86 +39,56 @@ namespace DekiSky
 class DEKI_SKY_API CloudLayer
 {
 public:
-    /// Texels a side of the image, which repeats. One repeat is kTileMetres
-    /// of sky, so a texel is about 40 metres.
-    static constexpr int kSide = 256;
-    static constexpr int kShift = 8;
-    static constexpr float kTileMetres = 10000.0f;
-    /// How high the layer is, in metres above the eye.
+    /// Texels a side of the map, which repeats.
+    static constexpr int kSide = 512;
+    static constexpr int kShift = 9;
+    /// How the map is laid on the dome (see above): the horizon is
+    /// kDomeScale / kDomeLift from the top, in repeats of the map.
+    static constexpr float kDomeLift = 0.2f;
+    static constexpr float kDomeScale = 0.28f;
+    /// How high the clouds are, in metres: how fast the wind moves them
+    /// across the sky.
     static constexpr float kHeightMetres = 1500.0f;
-    /// Texels a side of the billows' image.
-    static constexpr int kDetailSide = 128;
-    static constexpr int kDetailShift = 7;
+    /// Texels of the colours the shaders light the map with.
+    static constexpr int kLightTexels = 4;
+    /// The brightest light they hold: a texel v is light (v * v) * this.
+    static constexpr float kLightRange = 16.0f;
 
     /// What lights the clouds, in the sky's light: 1 the sun's outside the
     /// air.
     struct Light
     {
         Deki::Vector3 toward = Deki::Vector3(0.0f, 1.0f, 0.0f);  // towards the sun or the moon, in the world
-        Deki::Vector3 beam = Deki::Vector3(0.9f, 0.85f, 0.8f);   // its beam reaching the layer
-        Deki::Vector3 sky = Deki::Vector3(0.1f, 0.14f, 0.24f);   // the sky's light falling on the layer
+        Deki::Vector3 beam = Deki::Vector3(1.0f, 1.0f, 1.0f);    // its beam reaching the clouds
+        Deki::Vector3 sky = Deki::Vector3(0.04f, 0.08f, 0.16f);  // the sky's light falling on them
+        Deki::Vector3 glow;  // the sky's light just over the horizon below the key light: the twilight glow
         float exposure = kSkyExposure;                           // as the sky is drawn (Daylight)
         float cover = 0.4f;                                      // 0 a clear sky, 1 overcast
     };
 
-    /// Makes the shape, the billows and room for the image. False when there
-    /// is not enough memory.
+    /// Makes the map. False when there is not enough memory.
     bool Make();
-    bool Made() const { return !m_Shape.Empty(); }
+    bool Made() const { return !m_Pixels.Empty(); }
 
-    /// Starts working out the image for `light` into the copy behind, unless
-    /// it is already in front or being worked out.
-    void Aim(const Light& light);
-    /// Works out up to `rows` rows of the copy behind, all of them for 0.
-    /// True when a new image came to the front.
-    bool Work(int rows);
-    bool Busy() const { return m_NextRow >= 0; }
-    bool HasFront() const { return m_HasFront; }
-
-    /// The image in front: kSide rows of kSide RGBA texels.
-    const uint8_t* Pixels() const { return m_Pixels[m_FrontIndex].Data(); }
-    /// The billows: kDetailSide rows of kDetailSide RGBA texels, grey.
-    const uint8_t* DetailPixels() const { return m_Detail.Data(); }
-    /// How thick the cloud is at a texel, 0 to 255: the shape before the cover.
-    uint8_t ShapeAt(int x, int y) const
+    /// The map: kSide rows of kSide RGBA texels.
+    const uint8_t* Pixels() const { return m_Pixels.Data(); }
+    /// How a texel's shape ranks, 0 to 1: a cover of c makes it cloud
+    /// where this is over 1 - c.
+    float RankAt(int x, int y) const
     {
-        return m_Shape[static_cast<size_t>((y & (kSide - 1)) * kSide + (x & (kSide - 1)))];
+        return static_cast<float>(m_Pixels[static_cast<size_t>((y & (kSide - 1)) * kSide + (x & (kSide - 1))) * 4]) /
+               255.0f;
     }
-    /// How much a texel of the image in front covers, 0 to 1, before its
-    /// edge is worn away by the billows.
-    float CoverAt(int x, int y) const;
 
-    /// Whether two lights give the same image to the eye.
-    static bool Alike(const Light& a, const Light& b);
+    /// The kLightTexels RGBA texels the shaders light the map with: the
+    /// light of cloud in the key light's beam and in the sky's (and the
+    /// ground's) light, as the sky is drawn before tone mapping (see
+    /// kLightRange), and towards the key light (rgb, 0 to 1 for -1 to 1)
+    /// with the cover (alpha).
+    static void LightTexels(const Light& light, uint8_t* out);
 
 private:
-    void BuildRow(int row);
-    void BuildShades();
-    /// How much of the sky the shape `thickness` (0 to 255) covers: 0 below
-    /// m_From, 1 a little above it.
-    float Covers(int thickness) const;
-    /// How deep the column of cloud at shape `thickness` is, in texels.
-    float DepthOf(int thickness) const;
-    /// Sets m_From so that `cover` of the layer is cloud: the shape's
-    /// thickness that this share of its texels reach.
-    void CoverFor(float cover);
-
-    Deki::Buffer<uint8_t> m_Shape;
-    Deki::Buffer<uint8_t> m_Detail;
-    // How many texels of the shape reach each thickness or more.
-    uint32_t m_Reaching[256] = {};
-    float m_From = 256.0f;
-    // The colours of cloud lit by a share of the beam (across) and of the
-    // sky (down), as the sky is drawn, for the light being worked out.
-    static constexpr int kShadeColumns = 33;
-    static constexpr int kShadeRows = 9;
-    Deki::Vector3 m_Shades[kShadeColumns * kShadeRows];
-    Deki::Buffer<uint8_t> m_Pixels[2];
-    int m_FrontIndex = 0;
-    bool m_HasFront = false;
-    Light m_Front;
-    Light m_Back;
-    int m_NextRow = -1;
+    Deki::Buffer<uint8_t> m_Pixels;
 };
 
 /// Gradient noise on a lattice `period` cells a side that wraps, so it
@@ -121,8 +96,8 @@ private:
 DEKI_SKY_API float TilingNoise(float x, float y, int period, uint32_t seed);
 
 /// Billows on a lattice `period` cells a side that wraps: one point in each
-/// cell, 1 on a point, falling to 0 a cell away from the nearest. Exposed
-/// for its test.
+/// cell, 1 on a point, falling to 0 a cell away from the nearest (inverted
+/// Worley noise). Exposed for its test.
 DEKI_SKY_API float TilingBillows(float x, float y, int period, uint32_t seed);
 
 }  // namespace DekiSky
