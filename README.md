@@ -117,10 +117,10 @@ about 1.5 ms at most, and shows it when it is done.
 
 Clouds and haze cost the same at every level. On the RG40XX H, in the
 terrain scene at sunset with a third of the sky covered, the haze adds about
-0.14 million GPU cycles a frame and the clouds about 1.1 million (under 2 ms
-together); the scene stays at 60 fps. Most of the clouds' cost is the one
-read of the map a pixel of clear sky still takes: only pixels with cloud are
-lit. Clouds at 0 cost nothing.
+0.14 million GPU cycles a frame and the clouds about 1 million (under 2 ms
+together); the scene stays at 60 fps. Most of the clouds' cost is the work a
+pixel of clear sky still does to find it is clear: only pixels with cloud
+are lit. Clouds at 0 cost nothing.
 
 A board drawing in software draws Mobile, with flat colour on each triangle.
 
