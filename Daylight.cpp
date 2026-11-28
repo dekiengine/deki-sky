@@ -120,12 +120,15 @@ Deki::Vector3 ToDisplay(const Deki::Vector3& radiance, float exposure)
     // A soft knee: past kKnee the brightest channel is eased under 1 and
     // the colour leans to white with it, as an eye or a film sees a bright
     // sky, without a hard edge where a channel would clip.
-    constexpr float kKnee = 0.8f;
+    // Only the brightest light leans a little to white: more, and a clear
+    // sky low down, bright as it is, comes out nearly white.
+    constexpr float kKnee = 0.9f;
+    constexpr float kWhitest = 0.3f;
     if (peak > kKnee)
     {
         const float over = peak - kKnee;
         const float eased = kKnee + (1.0f - kKnee) * (1.0f - std::exp(-over / (1.0f - kKnee)));
-        const float white = 0.75f * over / (over + (1.0f - kKnee));
+        const float white = kWhitest * over / (over + (1.0f - kKnee));
         mapped = mapped * ((1.0f - white) * eased / peak) + Deki::Vector3(white, white, white) * eased;
     }
     return Deki::Vector3(Srgb(mapped.x), Srgb(mapped.y), Srgb(mapped.z));

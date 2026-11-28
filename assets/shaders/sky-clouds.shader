@@ -44,7 +44,8 @@ float3 Srgb(float3 c)
 // Daylight.cpp's ToDisplay, as sky.shader has it: the brightness tone
 // mapped keeping the hue, the brightest channel eased under 1 past a knee as
 // the colour leans to white, then sRGB.
-static const float kKnee = 0.8;
+static const float kKnee = 0.9;     // Daylight.cpp's ToDisplay: keep the two alike
+static const float kWhitest = 0.3;
 
 float3 ToDisplay(float3 light)
 {
@@ -55,7 +56,7 @@ float3 ToDisplay(float3 light)
     {
         const float over = peak - kKnee;
         const float eased = kKnee + (1.0 - kKnee) * (1.0 - exp(-over / (1.0 - kKnee)));
-        const float white = 0.75 * over / (over + (1.0 - kKnee));
+        const float white = kWhitest * over / (over + (1.0 - kKnee));
         mapped = mapped * ((1.0 - white) * eased / peak) + white * eased;
     }
     return Srgb(mapped);
