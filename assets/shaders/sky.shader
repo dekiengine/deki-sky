@@ -44,13 +44,9 @@ static const float kCloudMetres = 1500.0; // CloudLayer::kHeightMetres
 static const float kLightRange = 16.0;    // CloudLayer::kLightRange
 static const float kFastestWind = 100.0;  // SkyComponent.cpp
 static const float kLightReach = 0.03;    // how far towards the light the map is read again
-static const float kAbsorb = 3.0;         // how much light the cloud's thickness stops
-static const float kOpaque = 4.0;         // how soon past its edge cloud hides the sky
 static const float kSilver = 0.6;         // how strongly cloud scatters light onwards (the silver lining)
 static const float kPowder = 0.6;         // how dark the edges turned to the light are
-static const float kThickShade = 0.2;     // how much less sky light thick cloud gets
 static const float kDetail = 6.0;         // how much finer the map is read to wear the edges
-static const float kWear = 0.6;           // how far the finer read wears them
 
 // A place 0 to 1 in a table of `size` entries, from its first entry to its
 // last, as the texel it is in.
@@ -218,7 +214,8 @@ float3 CloudLightColour(float texel)
 // The clouds seen along `view`: their light, as the sky is drawn before tone
 // mapping (rgb), and how much they cover (a). The map is laid on the dome by
 // direction (CloudLayer.h) and drifts with the wind; a finer read of it
-// wears the edges. Each pixel is lit
+// wears the edges. The style (the fourth light texel and the others'
+// alpha) says which shape, how large, how closed and how dark. Each pixel is lit
 // towards the sun's (or the moon's) place on the dome, from one more read of
 // the map that way: the light that gets through the cloud on its way
 // (Beer's law, and a share that gets deeper by scattering many times),
@@ -232,19 +229,36 @@ float4 CloudsAt(float3 view)
     {
         return float4(0.0, 0.0, 0.0, 0.0);
     }
+    const float4 beamTexel = CloudLight(0.0);
+    const float4 skyTexel = CloudLight(1.0);
     const float4 keyTexel = CloudLight(2.0);
+    const float4 style = CloudLight(3.0);
     const float3 key = normalize(keyTexel.rgb * 2.0 - 1.0);
     const float from = 1.0 - keyTexel.a;
     const float span = max(keyTexel.a, 0.02);
-    const float2 wind =
-        (uColor.rg * 2.0 - 1.0) * (uColor.b * kFastestWind / kCloudMetres * kDomeScale / (1.0 + kDomeLift));
-    const float2 still = view.xz / (view.y + kDomeLift) * kDomeScale;
+    const float absorb = beamTexel.a * 8.0;
+    const float wearMost = skyTexel.a;
+    const float wisps = style.r;
+    const float deck = style.g;
+    const float opaque = style.b * 8.0;
+    const float2 blows = uColor.rg * 2.0 - 1.0;
+    const float2 wind = blows * (uColor.b * kFastestWind / kCloudMetres * kDomeScale / (1.0 + kDomeLift));
+    // Larger clouds: the map read coarser.
+    const float2 still = view.xz / (view.y + kDomeLift) * (kDomeScale / (style.a * 2.0));
     const float2 here = still - wind * uTime;
     const float4 map = uTexture3.Sample(uTexture3Sampler, here);
-    // The finer read drifts a little slower, so the edges it wears change.
-    const float fine = uTexture3.Sample(uTexture3Sampler, (still - wind * (uTime * 0.85)) * kDetail + 0.37).r;
-    const float wear = kWear * (1.0 - fine);
-    const float density = saturate((saturate((map.r - from) / span) - wear) / (1.0 - wear));
+    // Cirrus streaks lie along the wind.
+    const float2 along = normalize(blows + float2(1e-4, 0.0));
+    const float2 streaked = float2(dot(here, along), dot(here, float2(-along.y, along.x)));
+    const float shape = wisps > 0.0 ? lerp(map.r, uTexture3.Sample(uTexture3Sampler, streaked).a, wisps) : map.r;
+    float density = saturate((shape - from) / span);
+    if (wearMost > 0.0)
+    {
+        // The finer read drifts a little slower, so the edges it wears change.
+        const float fine = uTexture3.Sample(uTexture3Sampler, (still - wind * (uTime * 0.85)) * kDetail + 0.37).r;
+        const float wear = wearMost * (1.0 - fine);
+        density = saturate((density - wear) / (1.0 - wear));
+    }
     // Towards the key light's place on the dome.
     const float2 way = key.xz / max(key.y + kDomeLift, 0.05) - view.xz / (view.y + kDomeLift);
     const float2 reach = way * (kLightReach / max(length(way), 1e-4));
@@ -252,7 +266,7 @@ float4 CloudsAt(float3 view)
     // A low light crosses more of the cloud on its way: only the edges
     // and sides turned to it catch it, the rest stays grey.
     const float slant = 1.0 / sqrt(max(key.y, 0.1));
-    const float depth = kAbsorb * slant * (density * 0.5 + saturate((ahead - from) / span));
+    const float depth = absorb * slant * (density * 0.5 + saturate((ahead - from) / span) + deck);
     const float cosAngle = dot(view, key);
     // Low in the sky, looking away from the light, the eye sees the sides
     // it lights; overhead it sees the bases, whichever way.
@@ -264,10 +278,12 @@ float4 CloudsAt(float3 view)
     const float phase =
         0.5 + 0.5 * (1.0 - kSilver * kSilver) / pow(1.0 + kSilver * kSilver - 2.0 * kSilver * cosAngle, 1.5);
     const float thick = saturate((map.b - from) / span);
-    const float3 light = CloudLightColour(0.0) * (lit * phase) + CloudLightColour(1.0) * (1.0 - kThickShade * thick);
-    // Thinning into the haze towards the horizon.
-    // Thin cloud lets the sky through.
-    return float4(light, (1.0 - exp(-density * kOpaque)) * saturate(view.y * 6.0));
+    // Thick cloud gets less of the sky's light; a closed deck more so.
+    const float shade = 1.0 - (0.2 + 0.3 * deck) * thick;
+    const float3 light = CloudLightColour(0.0) * (lit * phase) + CloudLightColour(1.0) * shade;
+    // Thin cloud lets the sky through, a deck closes over it, and it thins
+    // into the haze towards the horizon.
+    return float4(light, (1.0 - exp(-(density + deck) * opaque)) * saturate(view.y * 6.0));
 }
 
 float4 Shade(Fragment f)

@@ -62,6 +62,7 @@ Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
 | Stars | How many stars come out at night. They turn with the night and twinkle, more near the horizon. |
 | Haze Distance | How far away, in metres, things are half hidden by the air. 0 for none. |
 | Clouds | How much of the sky the clouds cover, 0 to 1. 0 draws none and costs nothing. |
+| Cloud Style | Cumulus, Broken, Overcast or Cirrus. |
 | Cloud Speed, Wind Direction | How fast and which way the wind moves them. |
 | High Shader, Cloud Shader | The shaders it draws with: `shaders/sky.shader` (High) and `shaders/sky-clouds.shader` (Mobile and Medium with clouds), or your own copies. |
 
@@ -74,7 +75,10 @@ and lays it over each pixel with one blend, custom shaders included.
 
 ### Clouds
 
-A field of heaped clouds laid over the sky dome, drifting with the wind.
+A field of clouds laid over the sky dome, drifting with the wind, in one of
+four styles: Cumulus (fair-weather heaps with clear sky between), Broken
+(wider, flatter, greyer clumps), Overcast (a closed grey deck, lighter where
+the sun is behind it) and Cirrus (thin high wisps, streaked along the wind).
 They shrink and flatten towards the horizon, as clouds do, without the
 streaks a flat layer smears there.
 

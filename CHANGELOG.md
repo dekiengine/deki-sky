@@ -23,6 +23,8 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
   minutes later each day, its light by the phase law, its disk lit as the
   sun lights it with earthshine on the dark part. The sky's tables now cover
   the whole way round, so the moon's glow is where the moon is.
+- **Cloud styles**: Cumulus, Broken, Overcast (a closed grey deck) and
+  Cirrus (thin wisps streaked along the wind), at the same cost.
 - **Clouds**: a field of heaped cumulus over the sky dome, smaller and
   flatter towards the horizon, with cauliflower edges that change as they
   drift with the wind. Lit for each pixel towards the sun or the moon, in

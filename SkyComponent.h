@@ -78,6 +78,13 @@ public:
     float clouds = 0.35f;
 
     DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("What kind of clouds: Cumulus, fair-weather heaps with clear sky between; Broken, wider, flatter, "
+                 "greyer clumps; Overcast, a closed grey deck, lighter where the sun is behind it; Cirrus, thin high "
+                 "wisps streaked along the wind. Clouds sets how much of the sky they cover.")
+    DEKI_EXPORT
+    CloudStyle cloudStyle = CloudStyle::Cumulus;
+
+    DEKI_GROUP("Clouds")
     DEKI_TOOLTIP("How fast the wind moves the clouds, in metres a second. Real clouds drift at 5 to 15; faster shows "
                  "the motion better in a game.")
     DEKI_RANGE(0, 100)

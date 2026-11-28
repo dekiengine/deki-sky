@@ -1,9 +1,9 @@
 // The moon and the clouds: a new moon sits by the sun and a full moon
 // opposite it, the moon rises about 50 minutes later each day, a half moon
-// gives about a tenth of a full one's light; the clouds' noise and billows
-// tile, a cover is the share of the sky they cover, a high sun lights them
-// white and a low one orange, and the map knows how thick they are round a
-// place.
+// gives about a tenth of a full one's light; the clouds' noise, billows
+// and streaks tile, a cover is the share of the sky they cover, a high sun
+// lights them white and a low one orange, the styles close the deck or
+// turn to wisps, and the map knows how thick they are round a place.
 
 #include "CloudLayer.h"
 #include "SunPath.h"
@@ -84,6 +84,8 @@ TEST(Clouds, TheNoiseTiles)
         {
             EXPECT_NEAR(DekiSky::TilingNoise(x, y, 4, 7u), DekiSky::TilingNoise(x + 4.0f, y - 4.0f, 4, 7u), 1e-5f);
             EXPECT_NEAR(DekiSky::TilingBillows(x, y, 4, 7u), DekiSky::TilingBillows(x + 4.0f, y - 4.0f, 4, 7u), 1e-5f);
+            EXPECT_NEAR(DekiSky::TilingStreaks(x, y, 2, 8, 7u), DekiSky::TilingStreaks(x + 2.0f, y - 8.0f, 2, 8, 7u),
+                        1e-5f);
         }
     }
 }
@@ -147,6 +149,49 @@ TEST(Clouds, TheLightTexelsSayWhereTheLightIsAndTheCover)
     EXPECT_NEAR(texels[9] / 255.0f * 2.0f - 1.0f, 0.8f, 0.01f);
     EXPECT_NEAR(texels[10] / 255.0f * 2.0f - 1.0f, 0.0f, 0.01f);
     EXPECT_NEAR(texels[11] / 255.0f, 0.3f, 0.01f);
+}
+
+TEST(Clouds, TheWispsAreRankedToo)
+{
+    const std::unique_ptr<DekiSky::CloudLayer> layer = std::make_unique<DekiSky::CloudLayer>();
+    ASSERT_TRUE(layer->Make());
+    int cloud = 0;
+    for (int y = 0; y < DekiSky::CloudLayer::kSide; ++y)
+    {
+        for (int x = 0; x < DekiSky::CloudLayer::kSide; ++x)
+        {
+            cloud += layer->RankAt(x, y, 3) > 0.6f ? 1 : 0;
+        }
+    }
+    EXPECT_NEAR(static_cast<float>(cloud) / static_cast<float>(DekiSky::CloudLayer::kSide * DekiSky::CloudLayer::kSide),
+                0.4f, 0.02f);
+}
+
+TEST(Clouds, OvercastClosesTheDeckAndCirrusIsWisps)
+{
+    DekiSky::CloudLayer::Light light;
+    light.cover = 0.3f;
+    uint8_t texels[DekiSky::CloudLayer::kLightTexels * 4];
+    DekiSky::CloudLayer::LightTexels(light, texels);
+    EXPECT_EQ(texels[12], 0);  // no wisps
+    EXPECT_EQ(texels[13], 0);  // no deck
+    light.style = DekiSky::CloudStyle::Overcast;
+    DekiSky::CloudLayer::LightTexels(light, texels);
+    EXPECT_GT(texels[13], 100);
+    EXPECT_GT(texels[11], 200);  // more cover
+    light.style = DekiSky::CloudStyle::Cirrus;
+    DekiSky::CloudLayer::LightTexels(light, texels);
+    EXPECT_EQ(texels[12], 255);
+    // Wisps stop little light: less than a heap.
+    const uint8_t wispAbsorb = texels[3];
+    light.style = DekiSky::CloudStyle::Cumulus;
+    DekiSky::CloudLayer::LightTexels(light, texels);
+    EXPECT_LT(wispAbsorb, texels[3]);
+    // No cover stays clear, whatever the style.
+    light.cover = 0.0f;
+    light.style = DekiSky::CloudStyle::Broken;
+    DekiSky::CloudLayer::LightTexels(light, texels);
+    EXPECT_EQ(texels[11], 0);
 }
 
 TEST(Clouds, ThickCloudsAreThickerAroundToo)

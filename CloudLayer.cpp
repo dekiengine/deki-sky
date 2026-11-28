@@ -116,6 +116,25 @@ float TilingNoise(float x, float y, int period, uint32_t seed)
     return (bottom + (top - bottom) * v) * 1.414f;
 }
 
+float TilingStreaks(float x, float y, int across, int down, uint32_t seed)
+{
+    const int x0 = static_cast<int>(std::floor(x));
+    const int y0 = static_cast<int>(std::floor(y));
+    const float fx = x - static_cast<float>(x0);
+    const float fy = y - static_cast<float>(y0);
+    const float u = fx * fx * (3.0f - 2.0f * fx);
+    const float v = fy * fy * (3.0f - 2.0f * fy);
+    const auto corner = [&](int dx, int dy)
+    {
+        const uint32_t cx = static_cast<uint32_t>((((x0 + dx) % across) + across) % across);
+        const uint32_t cy = static_cast<uint32_t>((((y0 + dy) % down) + down) % down);
+        return static_cast<float>(Mix(cx * 73856093U ^ cy * 19349663U ^ seed) & 0xFFFFU) / 65535.0f;
+    };
+    const float bottom = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * u;
+    const float top = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * u;
+    return bottom + (top - bottom) * v;
+}
+
 float TilingBillows(float x, float y, int period, uint32_t seed)
 {
     const int x0 = static_cast<int>(std::floor(x));
@@ -180,35 +199,38 @@ bool CloudLayer::Make()
         }
     }
     // Each texel's rank among them all, so a cover is a threshold.
-    float low = 1e9f;
-    float high = -1e9f;
-    for (size_t i = 0; i < kTexels; ++i)
+    const auto rank = [&](float* values)
     {
-        low = std::min(low, shape[i]);
-        high = std::max(high, shape[i]);
-    }
-    const float toBin = static_cast<float>(kBins - 1) / std::max(high - low, 1e-6f);
-    std::fill(below.Data(), below.Data() + kBins + 1, 0u);
-    for (size_t i = 0; i < kTexels; ++i)
-    {
-        ++below[static_cast<size_t>((shape[i] - low) * toBin) + 1];
-    }
-    for (size_t bin = 1; bin <= static_cast<size_t>(kBins); ++bin)
-    {
-        below[bin] += below[bin - 1];
-    }
-    for (size_t i = 0; i < kTexels; ++i)
-    {
-        const size_t bin = static_cast<size_t>((shape[i] - low) * toBin);
-        shape[i] = (static_cast<float>(below[bin]) + 0.5f * static_cast<float>(below[bin + 1] - below[bin])) /
-                   static_cast<float>(kTexels);
-    }
+        float low = 1e9f;
+        float high = -1e9f;
+        for (size_t i = 0; i < kTexels; ++i)
+        {
+            low = std::min(low, values[i]);
+            high = std::max(high, values[i]);
+        }
+        const float toBin = static_cast<float>(kBins - 1) / std::max(high - low, 1e-6f);
+        std::fill(below.Data(), below.Data() + kBins + 1, 0u);
+        for (size_t i = 0; i < kTexels; ++i)
+        {
+            ++below[static_cast<size_t>((values[i] - low) * toBin) + 1];
+        }
+        for (size_t bin = 1; bin <= static_cast<size_t>(kBins); ++bin)
+        {
+            below[bin] += below[bin - 1];
+        }
+        for (size_t i = 0; i < kTexels; ++i)
+        {
+            const size_t bin = static_cast<size_t>((values[i] - low) * toBin);
+            values[i] = (static_cast<float>(below[bin]) + 0.5f * static_cast<float>(below[bin + 1] - below[bin])) /
+                        static_cast<float>(kTexels);
+        }
+    };
+    rank(shape.Data());
     const auto byte = [](float v)
     { return static_cast<uint8_t>(std::lround(std::min(std::max(v, 0.0f), 1.0f) * 255.0f)); };
     for (size_t i = 0; i < kTexels; ++i)
     {
         m_Pixels[i * 4 + 0] = byte(shape[i]);
-        m_Pixels[i * 4 + 3] = 255;
     }
     // Blurred a little and more: how thick the cloud is round a place.
     std::copy(shape.Data(), shape.Data() + kTexels, blurred.Data());
@@ -221,6 +243,34 @@ bool CloudLayer::Make()
     for (size_t i = 0; i < kTexels; ++i)
     {
         m_Pixels[i * 4 + 2] = byte(blurred[i]);
+    }
+    // The wisps: noise in long cells, bent a little so the streaks curl.
+    for (int y = 0; y < kSide; ++y)
+    {
+        for (int x = 0; x < kSide; ++x)
+        {
+            const float u = static_cast<float>(x) / static_cast<float>(kSide);
+            const float v = static_cast<float>(y) / static_cast<float>(kSide);
+            const float bend = (TilingStreaks(u * 3.0f, v * 3.0f, 3, 3, 7u) - 0.5f) * 0.25f;
+            float sum = 0.0f;
+            float weight = 0.5f;
+            int across = 2;
+            int down = 16;
+            for (int octave = 0; octave < 5; ++octave)
+            {
+                sum += weight * TilingStreaks(u * static_cast<float>(across), (v + bend) * static_cast<float>(down),
+                                              across, down, 50u + static_cast<uint32_t>(octave));
+                weight *= 0.5f;
+                across *= 2;
+                down *= 2;
+            }
+            shape[static_cast<size_t>(y * kSide + x)] = sum;
+        }
+    }
+    rank(shape.Data());
+    for (size_t i = 0; i < kTexels; ++i)
+    {
+        m_Pixels[i * 4 + 3] = byte(shape[i]);
     }
     return true;
 }
@@ -250,10 +300,25 @@ void CloudLayer::LightTexels(const Light& light, uint8_t* out)
     const Deki::Vector3 ground = (light.beam * std::max(light.toward.y, 0.0f) + light.sky) * kGroundAlbedo;
     // The side turned to the key light is lit by its beam and, once the
     // sun is down, by the bright twilight glow under it.
-    put(0, encode(light.beam * kBeamBrightness + light.glow * kGlowBrightness), 1.0f);
-    put(1, encode((light.sky + ground) * kSkyBrightness), 1.0f);
-    put(2, light.toward.Normalized() * 0.5f + Deki::Vector3(0.5f, 0.5f, 0.5f), light.cover);
-    put(3, Deki::Vector3(0.0f, 0.0f, 0.0f), 0.0f);
+    // Each style: how much light the cloud stops, how far the edges wear,
+    // the wisps' share, how closed the deck is, how soon cloud hides the
+    // sky, how large the clouds are, and how much it adds to the cover.
+    struct Look
+    {
+        float absorb, wear, wisps, deck, opaque, size, moreCover;
+    };
+    static constexpr Look kLooks[] = {
+        { 3.0f, 0.6f, 0.0f, 0.0f, 4.0f, 1.0f, 0.0f },    // Cumulus
+        { 3.5f, 0.45f, 0.0f, 0.0f, 3.5f, 1.2f, 0.3f },   // Broken
+        { 2.0f, 0.2f, 0.0f, 0.6f, 3.0f, 1.25f, 0.5f },   // Overcast
+        { 0.4f, 0.0f, 1.0f, 0.0f, 1.3f, 0.55f, 0.15f },  // Cirrus
+    };
+    const Look& look = kLooks[std::min(static_cast<int>(light.style), 3)];
+    const float cover = std::min(light.cover + look.moreCover * (light.cover > 0.0f ? 1.0f : 0.0f), 1.0f);
+    put(0, encode(light.beam * kBeamBrightness + light.glow * kGlowBrightness), look.absorb / 8.0f);
+    put(1, encode((light.sky + ground) * kSkyBrightness), look.wear);
+    put(2, light.toward.Normalized() * 0.5f + Deki::Vector3(0.5f, 0.5f, 0.5f), cover);
+    put(3, Deki::Vector3(look.wisps, look.deck, look.opaque / 8.0f), look.size / 2.0f);
 }
 
 }  // namespace DekiSky

@@ -16,6 +16,7 @@
 // all of them (red), so the cloud cover is only a threshold: a cover of 0.3
 // keeps the top 30%. Green and blue hold the same, blurred a little and
 // more: the shaders read them for how thick the cloud is round a place.
+// Alpha holds a second shape ranked the same way, long streaks for cirrus.
 //
 // The shaders wear the edges with the same map read finer (Horizon Zero
 // Dawn's erosion), drifting a little slower than the clouds so the edges
@@ -35,6 +36,15 @@
 
 namespace DekiSky
 {
+
+/// What kind of clouds fill the sky.
+enum class CloudStyle : uint8_t
+{
+    Cumulus = 0,   // fair-weather heaps with clear sky between
+    Broken = 1,    // wider, flatter, greyer clumps, closer together
+    Overcast = 2,  // a closed grey deck, lighter where the sun is behind it
+    Cirrus = 3,    // thin high wisps, streaked along the wind
+};
 
 class DEKI_SKY_API CloudLayer
 {
@@ -64,6 +74,7 @@ public:
         Deki::Vector3 glow;  // the sky's light just over the horizon below the key light: the twilight glow
         float exposure = kSkyExposure;                           // as the sky is drawn (Daylight)
         float cover = 0.4f;                                      // 0 a clear sky, 1 overcast
+        CloudStyle style = CloudStyle::Cumulus;
     };
 
     /// Makes the map. False when there is not enough memory.
@@ -73,18 +84,24 @@ public:
     /// The map: kSide rows of kSide RGBA texels.
     const uint8_t* Pixels() const { return m_Pixels.Data(); }
     /// How a texel's shape ranks, 0 to 1: a cover of c makes it cloud
-    /// where this is over 1 - c.
-    float RankAt(int x, int y) const
+    /// where this is over 1 - c. `channel` 0 for the heaps, 3 for the wisps.
+    float RankAt(int x, int y, int channel = 0) const
     {
-        return static_cast<float>(m_Pixels[static_cast<size_t>((y & (kSide - 1)) * kSide + (x & (kSide - 1))) * 4]) /
+        return static_cast<float>(
+                   m_Pixels[static_cast<size_t>((y & (kSide - 1)) * kSide + (x & (kSide - 1))) * 4 + channel]) /
                255.0f;
     }
 
-    /// The kLightTexels RGBA texels the shaders light the map with: the
-    /// light of cloud in the key light's beam and in the sky's (and the
-    /// ground's) light, as the sky is drawn before tone mapping (see
-    /// kLightRange), and towards the key light (rgb, 0 to 1 for -1 to 1)
-    /// with the cover (alpha).
+    /// The kLightTexels RGBA texels the shaders light the map with:
+    ///   0  the light of cloud in the key light's beam, as the sky is drawn
+    ///      before tone mapping (see kLightRange); alpha how much light the
+    ///      cloud stops, an eighth of it
+    ///   1  the same in the sky's (and the ground's) light; alpha how far
+    ///      the finer read wears the edges
+    ///   2  towards the key light (rgb, 0 to 1 for -1 to 1); alpha the cover
+    ///   3  the style: red the wisps' share of the shape, green how closed
+    ///      the deck is, blue how soon cloud hides the sky (an eighth),
+    ///      alpha how large the clouds are (half)
     static void LightTexels(const Light& light, uint8_t* out);
 
 private:
@@ -94,6 +111,10 @@ private:
 /// Gradient noise on a lattice `period` cells a side that wraps, so it
 /// tiles: at (x, y) in cells, about -1 to 1. Exposed for its test.
 DEKI_SKY_API float TilingNoise(float x, float y, int period, uint32_t seed);
+
+/// Value noise on a lattice `across` by `down` cells that wraps, so it
+/// tiles: about 0 to 1. Long cells make streaks. Exposed for its test.
+DEKI_SKY_API float TilingStreaks(float x, float y, int across, int down, uint32_t seed);
 
 /// Billows on a lattice `period` cells a side that wraps: one point in each
 /// cell, 1 on a point, falling to 0 a cell away from the nearest (inverted

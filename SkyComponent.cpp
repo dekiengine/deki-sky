@@ -619,6 +619,7 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
         lit.glow = SkyRadiance(air, under, lighting.sun, lighting.moon, lighting.moonShare, 8);
         lit.exposure = light.exposure;
         lit.cover = clouds;
+        lit.style = cloudStyle;
         uint8_t texels[CloudLayer::kLightTexels * 4];
         CloudLayer::LightTexels(lit, texels);
         if (!m_CloudLightTexture.pixels || !std::equal(texels, texels + sizeof(texels), m_CloudLight))
