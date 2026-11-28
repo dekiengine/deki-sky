@@ -270,6 +270,19 @@ float4 CloudsAt(float3 view, float3 look)
     {
         return float4(0.0, 0.0, 0.0, 0.0);
     }
+    const float span = max(uColor.a, 0.02);
+    if (deck >= 0.95)
+    {
+        // A deck all but closed, a storm's: no beam gets through it (e^-9
+        // of it at most) and its changing shape hardly shows, so it is the
+        // sky's light, less where thick, as the full light below works it
+        // out, for much less. Opaque as a storm deck (CloudLayer's 3).
+        const float thickest = saturate((map.b - from) / span);
+        const float4 skyLight = CloudLight(1.0);
+        const float3 grey = skyLight.rgb * skyLight.rgb * (kLightRange * (1.0 - (0.2 + 0.3 * deck) * thickest));
+        const float covered = saturate((shape - from) / span) + deck;
+        return float4(grey, (1.0 - exp(-covered * 3.0)) * saturate(view.y * 6.0));
+    }
     // The clouds form, grow and break up as time goes on, as fast as the
     // fifth light texel's alpha says.
     shape += kChange * ChangeAt(here, uTime * CloudLight(4.0).a * kFastestChange);
@@ -277,7 +290,6 @@ float4 CloudsAt(float3 view, float3 look)
     {
         return float4(0.0, 0.0, 0.0, 0.0);
     }
-    const float span = max(uColor.a, 0.02);
     float density = saturate((shape - from) / span);
     const float2 wind = blows * (uColor.b * kWindToMap);
     const float4 beamTexel = CloudLight(0.0);
@@ -292,10 +304,15 @@ float4 CloudsAt(float3 view, float3 look)
         density = saturate((density - wear) / (1.0 - wear));
     }
     const float3 key = normalize(CloudLight(2.0).rgb * 2.0 - 1.0);
-    // Towards the key light's place on the dome.
-    const float2 way = key.xz / max(key.y + kDomeLift, 0.05) - view.xz / (view.y + kDomeLift);
-    const float2 reach = way * (kLightReach / max(length(way), 1e-4));
-    const float ahead = uTexture3.SampleGrad(uTexture3Sampler, here + reach, hereX, hereY).g;
+    // Towards the key light's place on the dome. Under a deck that is
+    // all but closed, all cloud that way: no read.
+    float ahead = 1.0;
+    if (deck < 0.95)
+    {
+        const float2 way = key.xz / max(key.y + kDomeLift, 0.05) - view.xz / (view.y + kDomeLift);
+        const float2 reach = way * (kLightReach / max(length(way), 1e-4));
+        ahead = uTexture3.SampleGrad(uTexture3Sampler, here + reach, hereX, hereY).g;
+    }
     // A low light crosses more of the cloud on its way: only the edges
     // and sides turned to it catch it, the rest stays grey.
     const float slant = 1.0 / sqrt(max(key.y, 0.1));

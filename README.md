@@ -37,6 +37,7 @@ with the High shader when it draws at High.
 | Sun Light | The directional Light that is the sun by day and the moon by night. Empty takes the scene's first. |
 | Ambient Light | The ambient Light that is the sky's light. Empty takes the scene's first. |
 | Sun Strength, Ambient Strength | The two lights' intensity with the sun high. |
+| Ground Color | The ground's colour: the light it throws back lights what faces down. |
 | Night Brightness | How far the eye adjusts in the dark: at most this many times brighter. 1 keeps the night as dark as it is. |
 | Moon | Full: always full, opposite the sun. Real: its phases over 29.5 days. |
 | Moon Age | With Real: the moon's age today at noon, in days since new moon (14.8 full). It grows with the clock. |
@@ -44,6 +45,14 @@ with the High shader when it draws at High.
 The sun's light gets weaker and warmer as it sinks, and the ambient light
 takes the sky's colour. After sunset the same Light becomes the moon, so
 shadows carry on at night.
+
+The ambient Light lights by sky and ground: the sky's colour on what faces
+up, and on what faces down the light the ground throws back, in Ground
+Color. The scene's Sky's clouds hold back the sun and turn the sky's light
+grey: an overcast day is about as bright in the shade as a clear one, a
+storm much darker, and lightning lights the scene in flashes. The Time of
+Day and the Sky never need each other; the Time of Day reads the Sky when
+the scene has one.
 
 With a Real moon it rises about 50 minutes later each day, a little above
 or below the sun's path, and gives light by its phase: a half moon about a
@@ -62,8 +71,12 @@ Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
 | Stars | How many stars come out at night. They turn with the night and twinkle, more near the horizon. |
 | Haze Distance | How far away, in metres, things are half hidden by the air. 0 for none. |
 | Clouds | How much of the sky the clouds cover, 0 to 1. 0 draws none and costs nothing. |
-| Cloud Style | Cumulus, Broken, Overcast or Cirrus. |
-| Cloud Speed, Wind Direction | How fast and which way the wind moves them. |
+| Cloud Style | Cumulus, Broken, Overcast, Cirrus or Storm. |
+| Cloud Speed, Wind Direction | How fast and which way the wind moves them and their shadows. |
+| Cloud Change | How fast they form, grow and break up as they drift. 0 keeps their shapes. |
+| Cloud Shadows, Cloud Shadow Size | Soft shadows the clouds cast on the ground, and about how wide one is, in metres. |
+| Lightning | How often lightning flashes in the clouds, lighting them and the scene. |
+| Weather Change | Seconds the sky takes to turn to a new Cloud Style, Clouds or Lightning while the game runs. |
 | High Shader, Cloud Shader | The shaders it draws with: `shaders/sky.shader` (High) and `shaders/sky-clouds.shader` (Mobile and Medium with clouds), or your own copies. |
 
 ### Haze
@@ -76,9 +89,10 @@ and lays it over each pixel with one blend, custom shaders included.
 ### Clouds
 
 A field of clouds laid over the sky dome, drifting with the wind, in one of
-four styles: Cumulus (fair-weather heaps with clear sky between), Broken
+five styles: Cumulus (fair-weather heaps with clear sky between), Broken
 (wider, flatter, greyer clumps), Overcast (a closed grey deck, lighter where
-the sun is behind it) and Cirrus (thin high wisps, streaked along the wind).
+the sun is behind it), Cirrus (thin high wisps, streaked along the wind) and
+Storm (a dark, low thundercloud deck that lets little light through).
 They shrink and flatten towards the horizon, as clouds do, without the
 streaks a flat layer smears there.
 
@@ -97,6 +111,33 @@ is the sky's own and is tone mapped with it, so clouds are white at noon,
 grey with gold and orange edges at sunset, dark against the glow at dusk
 and grey by moonlight. Thin cloud lets the sky through. They pass in front
 of the sun, the moon and the stars.
+
+### Weather
+
+Set Cloud Style, Clouds and Lightning from a script and the sky turns to
+the new weather over Weather Change seconds: a clear day clouds over, darkens
+and breaks into a thunderstorm, and clears again. The clouds' look, their
+light, their shadows and the Time of Day's light all blend together. In the
+editor outside Play an edit shows at once.
+
+```cpp
+sky->cloudStyle = DekiSky::CloudStyle::Storm;
+sky->clouds = 0.85f;
+sky->lightning = 1.0f;  // the next Weather Change seconds bring the storm in
+```
+
+Lightning flashes inside the clouds, lighting them and, through the Time of
+Day, the whole scene, a flicker or two at a time.
+
+### Cloud shadows
+
+The clouds cast soft shadows on the ground that drift with the wind and
+change with the clouds. The Sky gives deki-3d a small map of them (128 x
+128), laid flat over the world, and each lit pixel reads it once; deki-3d
+holds back the directional lights by it, so any mesh, the terrain's
+included, is shaded without knowing about the Sky. Real clouds cast shadows
+hundreds of metres wide; Cloud Shadow Size scales them to the game's world.
+With Cloud Shadows off the Time of Day dims the sun all over instead.
 
 ### Quality
 

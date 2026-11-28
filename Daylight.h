@@ -45,6 +45,9 @@ struct DaylightSettings
     /// times how much light one stops (CloudLayer::Shade). What they hold
     /// back comes through as grey light from all over the sky instead.
     float cloudShade = 0.0f;
+    /// How much of the light on the clouds comes through them, grey
+    /// (CloudLayer::Look::through): a storm's little.
+    float cloudThrough = 0.18f;
     /// The clouds cast shadows of their own (the Sky's Cloud Shadows): the
     /// sun keeps its strength, held back only under them.
     bool cloudShadows = false;

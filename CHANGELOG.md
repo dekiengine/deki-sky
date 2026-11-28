@@ -20,6 +20,11 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
   dimmed all over instead.
 - **Clouds change shape**: they form, grow and break up as they drift, and
   their shadows with them (Cloud Change).
+- **Weather that changes**: set Cloud Style, Clouds or Lightning while the
+  game runs and the sky turns to the new weather over Weather Change
+  seconds, its light and shadows with it: a clear day into a thunderstorm.
+- **Storm** cloud style, a dark, low thundercloud deck, and **Lightning**:
+  flashes that light the clouds and, through the Time of Day, the scene.
 - **Sky.** The sky from how air and haze scatter sunlight (Hillaire 2020),
   with the sun's and the moon's disks and stars that turn with the night. It
   is drawn behind the scene's other meshes, just inside the far plane, round

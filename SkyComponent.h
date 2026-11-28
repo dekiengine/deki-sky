@@ -80,7 +80,8 @@ public:
     DEKI_GROUP("Clouds")
     DEKI_TOOLTIP("What kind of clouds: Cumulus, fair-weather heaps with clear sky between; Broken, wider, flatter, "
                  "greyer clumps; Overcast, a closed grey deck, lighter where the sun is behind it; Cirrus, thin high "
-                 "wisps streaked along the wind. Clouds sets how much of the sky they cover.")
+                 "wisps streaked along the wind; Storm, a dark, low thundercloud deck that lets little light through. "
+                 "Clouds sets how much of the sky they cover.")
     DEKI_EXPORT
     CloudStyle cloudStyle = CloudStyle::Cumulus;
 
@@ -111,6 +112,21 @@ public:
     DEKI_SLIDER(0, 1)
     DEKI_EXPORT
     float cloudChange = 0.5f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("How often lightning flashes in the clouds, lighting them and the scene: 0 never, 1 about every two "
+                 "seconds. Only where there are clouds; a Storm sky suits it best.")
+    DEKI_SLIDER(0, 1)
+    DEKI_EXPORT
+    float lightning = 0.0f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("How many seconds the sky takes to turn to a new Cloud Style, Clouds or Lightning while the game "
+                 "runs: set them from a script and a clear day clouds over into a storm. 0 changes at once. In the "
+                 "editor outside Play, changes show at once.")
+    DEKI_RANGE(0, 600)
+    DEKI_EXPORT
+    float weatherChange = 20.0f;
 
     DEKI_GROUP("Clouds")
     DEKI_TOOLTIP("Which way the wind blows the clouds, in degrees round the vertical axis: 0 towards -Z, 90 towards "
@@ -144,6 +160,18 @@ public:
     bool ProvideHaze(Deki3D::Haze3D& out) const override;
     bool ProvideCloudShade(Deki3D::CloudShade3D& out) const override;
 
+    /// The clouds as the sky shows them now, part way to a new weather
+    /// (Weather Change): their look, their cover and how often lightning
+    /// flashes.
+    CloudLayer::Look ShownLook() const;
+    float ShownCover() const;
+    float ShownLightning() const;
+    /// How much of the sun the clouds shown hold back, on average
+    /// (CloudLayer::Shade).
+    float CloudShade() const;
+    /// How bright lightning is now, 0 to 1 (CloudLayer::Lightning).
+    float Flash() const;
+
 private:
     /// What the sky is drawn for this frame.
     struct Lighting
@@ -156,6 +184,10 @@ private:
         float north = 0.0f;
         DaylightSettings settings;
     };
+
+    /// Moves the clouds shown towards the Sky's Cloud Style, Clouds and
+    /// Lightning, over Weather Change seconds while the game runs.
+    void ChangeWeather();
 
     /// Makes the shade the clouds cast when they change, and lays it under
     /// the clouds this frame, along `key` (towards the key light); none
@@ -200,13 +232,29 @@ private:
     // and cover, and where it lies this frame.
     Deki::Buffer<uint8_t> m_ShadePixels;
     Deki3D::Texture3D m_ShadeTexture;
-    CloudStyle m_ShadeStyle = CloudStyle::Cumulus;
+    CloudLayer::Look m_ShadeLook;
     float m_ShadeCover = -1.0f;
     // The shade being made a few rows a frame while the clouds change, and
     // how far they had changed when it was begun.
     Deki::Buffer<uint8_t> m_ShadeNext;
     int m_ShadeRow = 0;
     float m_ShadePhase = 0.0f;
+    CloudLayer::Look m_RowsLook;
+    float m_RowsCover = 0.0f;
+    // The weather shown, where it started from and what it is going to.
+    struct Weather
+    {
+        CloudLayer::Look look;
+        float cover = 0.0f;
+        float lightning = 0.0f;
+    };
+    Weather m_Shown;
+    Weather m_From;
+    CloudStyle m_ToStyle = CloudStyle::Cumulus;
+    float m_ToCover = -1.0f;
+    float m_ToLightning = -1.0f;
+    double m_WeatherStart = 0.0;
+    bool m_HasWeather = false;
     Deki3D::CloudShade3D m_Shade;
     uint8_t m_CloudLight[CloudLayer::kLightTexels * 4] = {};
     Deki3D::Texture3D m_CloudLightTexture;

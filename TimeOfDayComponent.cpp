@@ -130,7 +130,8 @@ bool TimeOfDayComponent::Inputs::operator==(const Inputs& o) const
     return hour == o.hour && latitude == o.latitude && north == o.north && sunStrength == o.sunStrength &&
            ambientStrength == o.ambientStrength && nightBrightness == o.nightBrightness && moonAge == o.moonAge &&
            moon == o.moon && dayOfYear == o.dayOfYear && groundColor == o.groundColor && cloudShade == o.cloudShade &&
-           cloudShadows == o.cloudShadows && sun == o.sun && ambient == o.ambient;
+           cloudThrough == o.cloudThrough && flash == o.flash && cloudShadows == o.cloudShadows && sun == o.sun &&
+           ambient == o.ambient;
 }
 
 Deki::Vector3 TimeOfDayComponent::SunDirection() const
@@ -218,12 +219,15 @@ void TimeOfDayComponent::LightScene()
     // of their own, under them only; otherwise all over, by how much they
     // cover. Either way they grey the sky's light.
     const SkyComponent* sky = FirstSky(GetOwner());
-    const float cloudShade = sky ? CloudLayer::Shade(sky->cloudStyle, sky->clouds) : 0.0f;
+    const float cloudShade = sky ? sky->CloudShade() : 0.0f;
+    const float cloudThrough = sky ? sky->ShownLook().through : DaylightSettings{}.cloudThrough;
     const bool cloudShadows = sky && sky->cloudShadows;
+    // And lightning lights the scene in flashes.
+    const float flash = sky ? sky->Flash() : 0.0f;
 
-    const Inputs now{ hour,    latitude, north,     sunStrength, ambientStrength, nightBrightness,
-                      moonAge, moon,     dayOfYear, groundColor, cloudShade,      cloudShadows,
-                      sun,     ambient };
+    const Inputs now{ hour,    latitude,     north,     sunStrength, ambientStrength, nightBrightness,
+                      moonAge, moon,         dayOfYear, groundColor, cloudShade,      cloudThrough,
+                      flash,   cloudShadows, sun,       ambient };
     if (m_HasApplied && now == m_Applied)
     {
         return;
@@ -236,6 +240,7 @@ void TimeOfDayComponent::LightScene()
     DaylightSettings settings = Settings();
     settings.cloudShade = cloudShade;
     settings.cloudShadows = cloudShadows;
+    settings.cloudThrough = cloudThrough;
     const Daylight light = DaylightAt(EarthAtmosphere(), toSun, toMoon, settings);
     if (sun)
     {
@@ -247,8 +252,12 @@ void TimeOfDayComponent::LightScene()
     }
     if (ambient)
     {
+        // A flash of lightning lights all round, bluish white, from above
+        // more than from below.
+        constexpr float kFlashLight = 1.4f;
+        const Deki::Vector3 bolt = Deki::Vector3(0.85f, 0.9f, 1.0f) * (flash * kFlashLight);
         ambient->skyAndGround = true;
-        ShowSkyAndGround(*ambient, light.ambient, light.ground);
+        ShowSkyAndGround(*ambient, light.ambient + bolt, light.ground + bolt * 0.35f);
     }
 #endif
 }

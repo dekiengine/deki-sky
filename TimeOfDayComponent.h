@@ -144,6 +144,8 @@ private:
         int32_t dayOfYear;
         Deki::Color groundColor;
         float cloudShade;
+        float cloudThrough;
+        float flash;
         bool cloudShadows;
         const void* sun;
         const void* ambient;

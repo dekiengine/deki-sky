@@ -94,24 +94,14 @@ constexpr float kBeamBrightness = 0.12f;
 constexpr float kSkyBrightness = 0.08f;
 constexpr float kGlowBrightness = 0.12f;
 
-// Each style: how much light the cloud stops, how far the edges wear,
-// the wisps' share, how closed the deck is, how soon cloud hides the
-// sky, how large the clouds are, and how much it adds to the cover.
-struct Look
-{
-    float absorb, wear, wisps, deck, opaque, size, moreCover;
+// Each style's look (CloudLayer::Look), in CloudStyle's order.
+constexpr CloudLayer::Look kLooks[] = {
+    { 3.0f, 0.6f, 0.0f, 0.0f, 4.0f, 1.0f, 0.0f, 0.18f, 1.0f },    // Cumulus
+    { 3.5f, 0.45f, 0.0f, 0.0f, 3.5f, 1.2f, 0.3f, 0.18f, 1.0f },   // Broken
+    { 2.0f, 0.2f, 0.0f, 0.6f, 3.0f, 1.25f, 0.5f, 0.18f, 1.0f },   // Overcast
+    { 0.4f, 0.0f, 1.0f, 0.0f, 1.3f, 0.55f, 0.15f, 0.18f, 1.0f },  // Cirrus
+    { 5.0f, 0.0f, 0.0f, 1.0f, 3.0f, 1.4f, 0.7f, 0.05f, 0.25f },   // Storm
 };
-constexpr Look kLooks[] = {
-    { 3.0f, 0.6f, 0.0f, 0.0f, 4.0f, 1.0f, 0.0f },    // Cumulus
-    { 3.5f, 0.45f, 0.0f, 0.0f, 3.5f, 1.2f, 0.3f },   // Broken
-    { 2.0f, 0.2f, 0.0f, 0.6f, 3.0f, 1.25f, 0.5f },   // Overcast
-    { 0.4f, 0.0f, 1.0f, 0.0f, 1.3f, 0.55f, 0.15f },  // Cirrus
-};
-
-const Look& StyleLook(CloudStyle style)
-{
-    return kLooks[std::min(static_cast<int>(style), 3)];
-}
 
 }  // namespace
 
@@ -294,15 +284,75 @@ bool CloudLayer::Make()
     return true;
 }
 
-float CloudLayer::CoverOf(CloudStyle style, float cover)
+CloudLayer::Look CloudLayer::StyleLook(CloudStyle style)
 {
-    return cover > 0.0f ? std::min(cover + StyleLook(style).moreCover, 1.0f) : 0.0f;
+    return kLooks[std::min(static_cast<int>(style), static_cast<int>(CloudStyle::Storm))];
 }
 
-float CloudLayer::Shade(CloudStyle style, float cover)
+CloudLayer::Look CloudLayer::Mix(const Look& from, const Look& to, float t)
+{
+    t = std::min(std::max(t, 0.0f), 1.0f);
+    const auto mix = [t](float a, float b) { return a * (1.0f - t) + b * t; };
+    Look out;
+    out.absorb = mix(from.absorb, to.absorb);
+    out.wear = mix(from.wear, to.wear);
+    out.wisps = mix(from.wisps, to.wisps);
+    out.deck = mix(from.deck, to.deck);
+    out.opaque = mix(from.opaque, to.opaque);
+    out.size = mix(from.size, to.size);
+    out.moreCover = mix(from.moreCover, to.moreCover);
+    out.through = mix(from.through, to.through);
+    out.lit = mix(from.lit, to.lit);
+    return out;
+}
+
+float CloudLayer::CoverOf(const Look& look, float cover)
+{
+    return cover > 0.0f ? std::min(cover + look.moreCover, 1.0f) : 0.0f;
+}
+
+float CloudLayer::Shade(const Look& look, float cover)
 {
     // A cloud as thick as the style's stops 1 - e^-absorb of the beam.
-    return CoverOf(style, cover) * (1.0f - std::exp(-StyleLook(style).absorb));
+    return CoverOf(look, cover) * (1.0f - std::exp(-look.absorb));
+}
+
+float CloudLayer::Lightning(double seconds, float often)
+{
+    if (often <= 0.0f)
+    {
+        return 0.0f;
+    }
+    // Half-second slots, each with a flash by chance, somewhere in its first
+    // part, so a flash ends inside its slot.
+    constexpr double kSlot = 0.5;
+    const double slot = std::floor(seconds / kSlot);
+    uint32_t h = static_cast<uint32_t>(static_cast<int64_t>(slot)) * 0x9E3779B1u;
+    const auto next = [&h]()
+    {
+        h ^= h >> 15;
+        h *= 0x2C1B3C6Du;
+        h ^= h >> 12;
+        h *= 0x297A2D39u;
+        h ^= h >> 15;
+        return static_cast<float>(h & 0xFFFFFF) / 16777215.0f;
+    };
+    const float chance = next();
+    const float start = next() * 0.12f;
+    const float strength = 0.5f + 0.5f * next();
+    if (chance >= std::min(often, 1.0f) * 0.25f)
+    {
+        return 0.0f;
+    }
+    const float t = static_cast<float>(seconds - slot * kSlot) - start;
+    if (t < 0.0f || t > 0.35f)
+    {
+        return 0.0f;
+    }
+    // A flash, and a second flicker just after.
+    const float first = std::exp(-t * 14.0f);
+    const float second = t > 0.09f ? 0.7f * std::exp(-(t - 0.09f) * 11.0f) : 0.0f;
+    return std::min(first + second, 1.0f) * strength;
 }
 
 float CloudLayer::ChangeAt(float u, float v, float phase)
@@ -319,19 +369,18 @@ float CloudLayer::WindToMap()
     return kDomeScale / (1.0f + kDomeLift) / kHeightMetres;
 }
 
-void CloudLayer::ShadeMap(CloudStyle style, float cover, float phase, uint8_t* out) const
+void CloudLayer::ShadeMap(const Look& look, float cover, float phase, uint8_t* out) const
 {
-    ShadeRows(style, cover, phase, 0, kShadeSide, out);
+    ShadeRows(look, cover, phase, 0, kShadeSide, out);
 }
 
-void CloudLayer::ShadeRows(CloudStyle style, float cover, float phase, int first, int count, uint8_t* out) const
+void CloudLayer::ShadeRows(const Look& look, float cover, float phase, int first, int count, uint8_t* out) const
 {
     // As the shaders lay cloud: a texel whose rank is over 1 - cover is
     // cloud, the more the further over, and a deck closes the rest. A byte
     // is a block of texels' share of cloud, so the shade is soft; cloud
     // stops e^-(how much) of the beam.
-    const Look& look = StyleLook(style);
-    const float covers = CoverOf(style, cover);
+    const float covers = CoverOf(look, cover);
     const float from = 1.0f - covers;
     const float span = std::max(covers, 0.02f);
     const float deck = covers > 0.0f ? look.deck : 0.0f;
@@ -362,23 +411,22 @@ void CloudLayer::ShadeRows(CloudStyle style, float cover, float phase, int first
     }
 }
 
-float CloudLayer::ShadePerMetre(CloudStyle style, float shadowSize)
+float CloudLayer::ShadePerMetre(const Look& look, float shadowSize)
 {
     // About eight clouds across the map; larger clouds read coarser.
     constexpr float kCloudsAcross = 8.0f;
-    return 1.0f / (std::max(shadowSize, 1.0f) * kCloudsAcross * StyleLook(style).size);
+    return 1.0f / (std::max(shadowSize, 1.0f) * kCloudsAcross * look.size);
 }
 
-float CloudLayer::SkyPerMetre(CloudStyle style)
+float CloudLayer::SkyPerMetre(const Look& look)
 {
     // Overhead the dome lays kDomeScale / (1 + kDomeLift) repeats over the
     // clouds' height.
-    return kDomeScale / (1.0f + kDomeLift) / kHeightMetres / StyleLook(style).size;
+    return kDomeScale / (1.0f + kDomeLift) / kHeightMetres / look.size;
 }
 
-Deki::Vector3 CloudLayer::LookOf(CloudStyle style)
+Deki::Vector3 CloudLayer::LookOf(const Look& look)
 {
-    const Look& look = StyleLook(style);
     return Deki::Vector3(1.0f / look.size, look.wisps, look.deck);
 }
 
@@ -407,10 +455,16 @@ void CloudLayer::LightTexels(const Light& light, uint8_t* out)
     const Deki::Vector3 ground = (light.beam * std::max(light.toward.y, 0.0f) + light.sky) * kGroundAlbedo;
     // The side turned to the key light is lit by its beam and, once the
     // sun is down, by the bright twilight glow under it.
-    const Look& look = StyleLook(light.style);
-    const float cover = CoverOf(light.style, light.cover);
-    put(0, encode(light.beam * kBeamBrightness + light.glow * kGlowBrightness), look.absorb / 8.0f);
-    put(1, encode((light.sky + ground) * kSkyBrightness), look.wear);
+    const Look& look = light.look;
+    const float cover = CoverOf(look, light.cover);
+    // A storm's deck is lit dimly all through (Look::lit).
+    put(0, encode((light.beam * kBeamBrightness + light.glow * kGlowBrightness) * look.lit), look.absorb / 8.0f);
+    // Lightning lights them from inside, bluish white, as bright to the eye
+    // whatever the exposure.
+    constexpr float kFlashSeen = 6.0f;
+    const Deki::Vector3 flash =
+        Deki::Vector3(0.88f, 0.92f, 1.0f) * (light.flash * kFlashSeen / std::max(light.exposure, 1e-3f));
+    put(1, encode((light.sky + ground) * (kSkyBrightness * look.lit) + flash), look.wear);
     put(2, light.toward.Normalized() * 0.5f + Deki::Vector3(0.5f, 0.5f, 0.5f), cover);
     put(3, Deki::Vector3(look.wisps, look.deck, look.opaque / 8.0f), look.size / 2.0f);
     put(4, Deki::Vector3(), light.change);

@@ -90,6 +90,15 @@ TEST(Daylight, CloudsHoldBackTheSunAndLightTheShadeGrey)
     EXPECT_LT(Luminance(grey.ground), Luminance(clear.ground)) << "less light on the ground";
 }
 
+TEST(Daylight, AStormIsDarkerThanAnOvercastDay)
+{
+    DaylightSettings overcast;
+    overcast.cloudShade = 0.9f;
+    DaylightSettings storm = overcast;
+    storm.cloudThrough = 0.05f;
+    EXPECT_LT(Luminance(At(60.0f, storm).ambient), Luminance(At(60.0f, overcast).ambient) * 0.6f);
+}
+
 TEST(Daylight, TheEyeAdjustsAsItGetsDarkUpToNightBrightness)
 {
     DaylightSettings settings;

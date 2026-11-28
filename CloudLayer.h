@@ -44,6 +44,7 @@ enum class CloudStyle : uint8_t
     Broken = 1,    // wider, flatter, greyer clumps, closer together
     Overcast = 2,  // a closed grey deck, lighter where the sun is behind it
     Cirrus = 3,    // thin high wisps, streaked along the wind
+    Storm = 4,     // a dark, low thundercloud deck that lets little light through
 };
 
 class DEKI_SKY_API CloudLayer
@@ -69,6 +70,30 @@ public:
     /// The brightest light they hold: a texel v is light (v * v) * this.
     static constexpr float kLightRange = 16.0f;
 
+    /// How a style of cloud looks: how much light a cloud stops, how far the
+    /// edges wear, the wisps' share, how closed the deck is, how soon cloud
+    /// hides the sky, how large the clouds are, how much it adds to the
+    /// cover, how much of the light on a closed deck comes through, and how
+    /// brightly the sky lights the clouds. A Sky blends two as the weather
+    /// changes (Mix).
+    struct Look
+    {
+        float absorb = 3.0f;
+        float wear = 0.6f;
+        float wisps = 0.0f;
+        float deck = 0.0f;
+        float opaque = 4.0f;
+        float size = 1.0f;
+        float moreCover = 0.0f;
+        float through = 0.18f;
+        float lit = 1.0f;
+        bool operator==(const Look&) const = default;
+    };
+    /// The look of `style`.
+    static Look StyleLook(CloudStyle style);
+    /// `from` blended to `to` by `t`, 0 to 1.
+    static Look Mix(const Look& from, const Look& to, float t);
+
     /// What lights the clouds, in the sky's light: 1 the sun's outside the
     /// air.
     struct Light
@@ -79,7 +104,8 @@ public:
         Deki::Vector3 glow;  // the sky's light just over the horizon below the key light: the twilight glow
         float exposure = kSkyExposure;                           // as the sky is drawn (Daylight)
         float cover = 0.4f;                                      // 0 a clear sky, 1 overcast
-        CloudStyle style = CloudStyle::Cumulus;
+        Look look;                                               // the clouds' style, or a blend of two
+        float flash = 0.0f;   // a lightning flash lighting them from inside, 0 to 1 (Lightning)
         float change = 0.0f;  // how fast the clouds change, 0 to 1 (the Sky's Cloud Change)
     };
 
@@ -114,14 +140,17 @@ public:
     static void LightTexels(const Light& light, uint8_t* out);
     /// How much of the sky `style` covers with the Sky's `cover`: some
     /// styles close it more. The shaders take it in uColor's alpha.
-    static float CoverOf(CloudStyle style, float cover);
+    static float CoverOf(const Look& look, float cover);
+    static float CoverOf(CloudStyle style, float cover) { return CoverOf(StyleLook(style), cover); }
     /// How much of the sun's beam clouds of `style` hold back with the Sky's
     /// `cover`, on average over the sky: their cover times how much light
     /// one stops. Thin cirrus stops little; a deck nearly all.
-    static float Shade(CloudStyle style, float cover);
+    static float Shade(const Look& look, float cover);
+    static float Shade(CloudStyle style, float cover) { return Shade(StyleLook(style), cover); }
     /// The look of `style` as the Mobile and Medium shader takes it in
     /// uParams: how much finer the map is read, how wispy, how closed a deck.
-    static Deki::Vector3 LookOf(CloudStyle style);
+    static Deki::Vector3 LookOf(const Look& look);
+    static Deki::Vector3 LookOf(CloudStyle style) { return LookOf(StyleLook(style)); }
 
     /// Texels a side of the shade the clouds cast (ShadeMap).
     static constexpr int kShadeSide = 128;
@@ -131,9 +160,17 @@ public:
     /// gets through, 255 all of it. The map's shape, a block of texels
     /// to a byte, so it is soft. The map must be made.
     /// `phase` is how far the clouds have changed (ChangeAt).
-    void ShadeMap(CloudStyle style, float cover, float phase, uint8_t* out) const;
+    void ShadeMap(const Look& look, float cover, float phase, uint8_t* out) const;
+    void ShadeMap(CloudStyle style, float cover, float phase, uint8_t* out) const
+    {
+        ShadeMap(StyleLook(style), cover, phase, out);
+    }
     /// ShadeMap's rows `first` to `first + count - 1` only, into `out`'s.
-    void ShadeRows(CloudStyle style, float cover, float phase, int first, int count, uint8_t* out) const;
+    void ShadeRows(const Look& look, float cover, float phase, int first, int count, uint8_t* out) const;
+    void ShadeRows(CloudStyle style, float cover, float phase, int first, int count, uint8_t* out) const
+    {
+        ShadeRows(StyleLook(style), cover, phase, first, count, out);
+    }
     /// How the clouds grow (up to 1) and shrink (down to -1) at map place
     /// (`u`, `v`), in repeats, `phase` radians on: slow waves that repeat
     /// with the map. The shaders' ChangeAt.
@@ -142,10 +179,18 @@ public:
     static float WindToMap();
     /// Repeats of the shade map a metre of ground, for a cloud's shadow
     /// about `shadowSize` metres wide.
-    static float ShadePerMetre(CloudStyle style, float shadowSize);
+    static float ShadePerMetre(const Look& look, float shadowSize);
+    static float ShadePerMetre(CloudStyle style, float shadowSize)
+    {
+        return ShadePerMetre(StyleLook(style), shadowSize);
+    }
     /// Repeats of the map a metre across the sky overhead, clouds
     /// kHeightMetres up: how far the shade moves as the sun does.
-    static float SkyPerMetre(CloudStyle style);
+    static float SkyPerMetre(const Look& look);
+    /// How bright lightning is at `seconds`, 0 to 1, with flashes `often`
+    /// (0 never, 1 about every two seconds): a bright flicker or two, then
+    /// dark. The same for anything that asks at that moment.
+    static float Lightning(double seconds, float often);
 
 private:
     Deki::Buffer<uint8_t> m_Pixels;

@@ -175,21 +175,21 @@ TEST(Clouds, OvercastClosesTheDeckAndCirrusIsWisps)
     DekiSky::CloudLayer::LightTexels(light, texels);
     EXPECT_EQ(texels[12], 0);  // no wisps
     EXPECT_EQ(texels[13], 0);  // no deck
-    light.style = DekiSky::CloudStyle::Overcast;
+    light.look = DekiSky::CloudLayer::StyleLook(DekiSky::CloudStyle::Overcast);
     DekiSky::CloudLayer::LightTexels(light, texels);
     EXPECT_GT(texels[13], 100);
     EXPECT_GT(texels[11], 200);  // more cover
-    light.style = DekiSky::CloudStyle::Cirrus;
+    light.look = DekiSky::CloudLayer::StyleLook(DekiSky::CloudStyle::Cirrus);
     DekiSky::CloudLayer::LightTexels(light, texels);
     EXPECT_EQ(texels[12], 255);
     // Wisps stop little light: less than a heap.
     const uint8_t wispAbsorb = texels[3];
-    light.style = DekiSky::CloudStyle::Cumulus;
+    light.look = DekiSky::CloudLayer::StyleLook(DekiSky::CloudStyle::Cumulus);
     DekiSky::CloudLayer::LightTexels(light, texels);
     EXPECT_LT(wispAbsorb, texels[3]);
     // No cover stays clear, whatever the style.
     light.cover = 0.0f;
-    light.style = DekiSky::CloudStyle::Broken;
+    light.look = DekiSky::CloudLayer::StyleLook(DekiSky::CloudStyle::Broken);
     DekiSky::CloudLayer::LightTexels(light, texels);
     EXPECT_EQ(texels[11], 0);
 }
@@ -287,4 +287,46 @@ TEST(CloudLayer, CloudsChangeSlowlyAndRepeatWithTheMap)
         layer.ShadeRows(DekiSky::CloudStyle::Cumulus, 0.4f, 1.5f, first, 16, rows.data());
     }
     EXPECT_EQ(rows, whole) << "made a few rows at a time, the same";
+}
+
+TEST(CloudLayer, WeatherBlendsFromOneLookToTheNext)
+{
+    using DekiSky::CloudLayer;
+    using DekiSky::CloudStyle;
+    const CloudLayer::Look clear = CloudLayer::StyleLook(CloudStyle::Cumulus);
+    const CloudLayer::Look storm = CloudLayer::StyleLook(CloudStyle::Storm);
+    EXPECT_TRUE(CloudLayer::Mix(clear, storm, 0.0f) == clear);
+    EXPECT_TRUE(CloudLayer::Mix(clear, storm, 1.0f) == storm);
+    const CloudLayer::Look half = CloudLayer::Mix(clear, storm, 0.5f);
+    EXPECT_NEAR(half.absorb, (clear.absorb + storm.absorb) * 0.5f, 1e-5f);
+    EXPECT_NEAR(half.deck, 0.5f, 1e-5f);
+    // On the way to a storm the clouds hold back more and more sun.
+    EXPECT_LT(CloudLayer::Shade(clear, 0.3f), CloudLayer::Shade(half, 0.5f));
+    EXPECT_LT(CloudLayer::Shade(half, 0.5f), CloudLayer::Shade(storm, 0.8f));
+    EXPECT_GT(CloudLayer::Shade(storm, 0.8f), 0.95f);
+    EXPECT_LT(storm.through, clear.through) << "a storm lets little light through";
+}
+
+TEST(CloudLayer, LightningFlashesNowAndThen)
+{
+    using DekiSky::CloudLayer;
+    int flashes = 0;
+    bool was = false;
+    float brightest = 0.0f;
+    for (int i = 0; i < 60 * 100; ++i)  // a minute, every 10 ms
+    {
+        const double t = 1000.0 + i * 0.01;
+        EXPECT_EQ(CloudLayer::Lightning(t, 0.0f), 0.0f);
+        const float f = CloudLayer::Lightning(t, 1.0f);
+        EXPECT_EQ(f, CloudLayer::Lightning(t, 1.0f)) << "the same for whoever asks";
+        brightest = std::max(brightest, f);
+        const bool is = f > 0.05f;
+        flashes += is && !was;
+        was = is;
+    }
+    // About one every two seconds, each a flicker or two.
+    EXPECT_GT(flashes, 15);
+    EXPECT_LT(flashes, 80);
+    EXPECT_LE(brightest, 1.0f);
+    EXPECT_GT(brightest, 0.5f);
 }

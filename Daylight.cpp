@@ -68,13 +68,12 @@ Daylight DaylightAt(const Atmosphere& air, const Deki::Vector3& sun, const Deki:
     // on them, about a fifth comes through a deck, grey, from all over: an
     // overcast day is about as bright in the shade as a clear one, and has
     // no sun to cast shadows.
-    constexpr float kThrough = 0.18f;
     const float shade = std::min(std::max(settings.cloudShade, 0.0f), 1.0f);
     const Deki::Vector3 sunBeam = Beam(air, sun.y);
     const Deki::Vector3 moonBeam = Beam(air, moon.y) * kMoonTint * moonShare;
     const Deki::Vector3 sky = air.SkyIrradiance(sun.y) + air.SkyIrradiance(moon.y) * moonShare;
     const Deki::Vector3 onClouds = sunBeam * std::max(sun.y, 0.0f) + moonBeam * std::max(moon.y, 0.0f) + sky;
-    const float grey = Luminance(onClouds) * kThrough * shade;
+    const float grey = Luminance(onClouds) * settings.cloudThrough * shade;
     const Deki::Vector3 diffuse = sky * (1.0f - shade) + Deki::Vector3(grey, grey, grey);
     const float beamThrough = settings.cloudShadows ? 1.0f : 1.0f - shade;
     out.sun = ForLights(sunBeam * (beamThrough * seen / beamHigh)) * settings.sunStrength;
