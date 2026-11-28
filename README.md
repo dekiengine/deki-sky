@@ -75,12 +75,17 @@ and lays it over each pixel with one blend, custom shaders included.
 ### Clouds
 
 One layer of heaped clouds, 1.5 km up, drifting with the wind. Their shape
-is made once; the CPU lights them, a few rows a frame, as the sun or the moon
-moves: each texel is shaded by the cloud between it and the light, so a low
-sun lights them orange and pink from below and they go dark after sunset. A
-pixel only reads the lit image once and lays it over the sky; thin cloud near
-the sun or the moon glows. They pass in front of the sun, the moon and the
-stars.
+is made once: soft noise for where they are, round billows for their edges.
+The CPU lights them, a few rows a frame, as the sun or the moon moves,
+following the beam through the clouds on its way, in the sky's own light. So
+they are white at noon, a little greyer where thick, orange and pink as the
+sun sets, pink underneath just after, and grey against the stars by
+moonlight, and always sit right against the sky.
+
+A pixel reads the lit image and a small image of billows once each: the
+billows wear the edges into puffs, and drift a little slower than the
+clouds, so the edges change as they go. Thin cloud near the sun or the moon
+glows. They pass in front of the sun, the moon and the stars.
 
 ### Quality
 

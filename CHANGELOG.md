@@ -23,9 +23,11 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
   minutes later each day, its light by the phase law, its disk lit as the
   sun lights it with earthshine on the dark part. The sky's tables now cover
   the whole way round, so the moon's glow is where the moon is.
-- **Clouds**: one layer lit on the CPU by the sun or the moon, orange at
-  sunset, drifting with the wind, in front of the sun, the moon and the stars,
-  at every quality (`shaders/sky-clouds.shader` for Mobile and Medium).
+- **Clouds**: one layer, heaped, with puffy edges that change as they drift
+  with the wind. Lit on the CPU in the sky's own light: white at noon,
+  orange and pink at sunset, lit from below just after, grey by moonlight.
+  In front of the sun, the moon and the stars, at every quality
+  (`shaders/sky-clouds.shader` for Mobile and Medium).
 - **Haze**: far meshes fade into the sky's colour at the horizon (deki-3d's
   `Haze3D`), on the GPU, one blend a pixel.
 - **Twinkling stars**, more near the horizon.

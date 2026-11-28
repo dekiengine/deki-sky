@@ -1,7 +1,7 @@
 {
     "Sky": "天空",
     "Draws the sky behind everything: the air lit by the sun and the moon, their disks and the stars. The Mesh on the same object draws it. A Time of Day moves the sun; without one the sky follows the scene's directional Light.": "在一切之后绘制天空：被太阳和月亮照亮的大气、日月的圆盘以及星星。由同一对象上的网格绘制。Time of Day 移动太阳；没有它时，天空跟随场景的平行光。",
-    "How the sky is drawn. Mobile colours the corners of a dome and costs almost nothing to draw, for a handheld. Medium reads a table of the sky for each pixel. High works the light through the air out for each pixel on the GPU. Clouds add one image read a pixel. Auto takes the platform's DEKI_SKY_QUALITY define, else High on a desktop and Mobile on OpenGL ES and boards without a GPU.": "天空的绘制方式。Mobile 只给穹顶的顶点上色，几乎不花绘制成本，适合掌机。Medium 每个像素读取一张天空表。High 在 GPU 上为每个像素计算穿过大气的光。有云时每个像素多读一次图像。Auto 使用平台的 DEKI_SKY_QUALITY 定义，没有则在桌面上用 High，在 OpenGL ES 和没有 GPU 的板子上用 Mobile。",
+    "How the sky is drawn. Mobile colours the corners of a dome and costs almost nothing to draw, for a handheld. Medium reads a table of the sky for each pixel. High works the light through the air out for each pixel on the GPU. Clouds add two image reads a pixel. Auto takes the platform's DEKI_SKY_QUALITY define, else High on a desktop and Mobile on OpenGL ES and boards without a GPU.": "天空的绘制方式。Mobile 只给穹顶的顶点上色，几乎不花绘制成本，适合掌机。Medium 每个像素读取一张天空表。High 在 GPU 上为每个像素计算穿过大气的光。有云时每个像素多读两次图像。Auto 使用平台的 DEKI_SKY_QUALITY 定义，没有则在桌面上用 High，在 OpenGL ES 和没有 GPU 的板子上用 Mobile。",
     "How big the sun's disk is, times its real size.": "太阳圆盘的大小，为真实大小的倍数。",
     "How big the moon's disk is, times its real size.": "月亮圆盘的大小，为真实大小的倍数。",
     "How many stars come out at night.": "夜里出现的星星数量。",

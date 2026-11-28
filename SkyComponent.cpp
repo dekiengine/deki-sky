@@ -499,6 +499,7 @@ void SkyComponent::SetUpMaterials(SkyQuality drawn, bool cloudy)
         if (cloudy)
         {
             material.shaderTextures[2] = &m_CloudTexture;
+            material.shaderTextures[3] = &m_BillowTexture;
         }
     }
     if (drawn == SkyQuality::High)
@@ -591,10 +592,24 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
     }
     if (cloudy)
     {
+        if (!m_BillowTexture.pixels)
+        {
+            SetTexture(m_BillowTexture, m_Clouds.DetailPixels(), CloudLayer::kDetailSide, CloudLayer::kDetailShift,
+                       CloudLayer::kDetailSide, CloudLayer::kDetailShift, Deki::TextureFilter::Trilinear);
+        }
+        // The key light's beam at the clouds, for each colour a share of a
+        // high sun's there: the eye takes daylight as white, so clouds under
+        // a high sun are white and a low sun's are orange.
+        constexpr float kWhiteSun = 0.8660254f;  // the sun 60 degrees up
+        const float layer = Atmosphere::kViewHeight + CloudLayer::kHeightMetres / 1000.0f;
+        const Deki::Vector3 beam = air.Transmittance(layer, key.y);
+        const Deki::Vector3 white = air.Transmittance(layer, kWhiteSun);
         CloudLayer::Light lit;
         lit.toward = key;
-        lit.direct = moonKey ? light.moon : light.sun;
-        lit.ambient = light.ambient;
+        lit.beam =
+            Deki::Vector3(beam.x / white.x, beam.y / white.y, beam.z / white.z) * (moonKey ? lighting.moonShare : 1.0f);
+        lit.sky = air.SkyIrradiance(lighting.sun.y) + air.SkyIrradiance(lighting.moon.y) * lighting.moonShare;
+        lit.exposure = light.exposure;
         lit.cover = clouds;
         m_Clouds.Aim(lit);
         bool swapped = !m_Clouds.HasFront() && m_Clouds.Work(0);
