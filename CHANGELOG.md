@@ -25,6 +25,10 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
   seconds, its light and shadows with it: a clear day into a thunderstorm.
 - **Storm** cloud style, a dark, low thundercloud deck, and **Lightning**:
   flashes that light the clouds and, through the Time of Day, the scene.
+- **Rain**: streaks falling round the camera, as hard as the Sky's Rain
+  says (it changes with the weather), slanted by its wind and lit by the
+  scene's ambient light. A deki-3d overlay moved on the GPU
+  (`shaders/rain.shader`).
 - **Sky.** The sky from how air and haze scatter sunlight (Hillaire 2020),
   with the sun's and the moon's disks and stars that turn with the night. It
   is drawn behind the scene's other meshes, just inside the far plane, round

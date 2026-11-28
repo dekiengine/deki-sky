@@ -121,9 +121,16 @@ public:
     float lightning = 0.0f;
 
     DEKI_GROUP("Clouds")
-    DEKI_TOOLTIP("How many seconds the sky takes to turn to a new Cloud Style, Clouds or Lightning while the game "
-                 "runs: set them from a script and a clear day clouds over into a storm. 0 changes at once. In the "
-                 "editor outside Play, changes show at once.")
+    DEKI_TOOLTIP("How hard it rains, 0 to 1, where the scene has a Rain: it falls as hard as this says, and changes "
+                 "with the weather.")
+    DEKI_SLIDER(0, 1)
+    DEKI_EXPORT
+    float rain = 0.0f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("How many seconds the sky takes to turn to a new Cloud Style, Clouds, Lightning or Rain while the "
+                 "game runs: set them from a script and a clear day clouds over into a storm. 0 changes at once. In "
+                 "the editor outside Play, changes show at once.")
     DEKI_RANGE(0, 600)
     DEKI_EXPORT
     float weatherChange = 20.0f;
@@ -166,6 +173,7 @@ public:
     CloudLayer::Look ShownLook() const;
     float ShownCover() const;
     float ShownLightning() const;
+    float ShownRain() const;
     /// How much of the sun the clouds shown hold back, on average
     /// (CloudLayer::Shade).
     float CloudShade() const;
@@ -247,12 +255,14 @@ private:
         CloudLayer::Look look;
         float cover = 0.0f;
         float lightning = 0.0f;
+        float rain = 0.0f;
     };
     Weather m_Shown;
     Weather m_From;
     CloudStyle m_ToStyle = CloudStyle::Cumulus;
     float m_ToCover = -1.0f;
     float m_ToLightning = -1.0f;
+    float m_ToRain = -1.0f;
     double m_WeatherStart = 0.0;
     bool m_HasWeather = false;
     Deki3D::CloudShade3D m_Shade;

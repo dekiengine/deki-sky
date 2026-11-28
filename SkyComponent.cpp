@@ -341,25 +341,28 @@ void SkyComponent::ChangeWeather()
     const double now = static_cast<double>(Deki::Time::GetTimeUs()) / 1e6;
     const float cover = std::min(std::max(clouds, 0.0f), 1.0f);
     const float often = std::min(std::max(lightning, 0.0f), 1.0f);
+    const float pours = std::min(std::max(rain, 0.0f), 1.0f);
     // In the editor outside Play, an edit shows at once.
     const bool gradual = weatherChange > 0.0f && Deki::Engine::IsRuntimeMode();
     if (!m_HasWeather || !gradual)
     {
-        m_Shown = Weather{ CloudLayer::StyleLook(cloudStyle), cover, often };
+        m_Shown = Weather{ CloudLayer::StyleLook(cloudStyle), cover, often, pours };
         m_From = m_Shown;
         m_ToStyle = cloudStyle;
         m_ToCover = cover;
         m_ToLightning = often;
+        m_ToRain = pours;
         m_HasWeather = true;
         return;
     }
-    if (cloudStyle != m_ToStyle || cover != m_ToCover || often != m_ToLightning)
+    if (cloudStyle != m_ToStyle || cover != m_ToCover || often != m_ToLightning || pours != m_ToRain)
     {
         // From wherever it has got to.
         m_From = m_Shown;
         m_ToStyle = cloudStyle;
         m_ToCover = cover;
         m_ToLightning = often;
+        m_ToRain = pours;
         m_WeatherStart = now;
     }
     const float t = static_cast<float>(std::min(std::max((now - m_WeatherStart) / weatherChange, 0.0), 1.0));
@@ -368,6 +371,7 @@ void SkyComponent::ChangeWeather()
     // Exactly the new weather once there.
     m_Shown.cover = m_From.cover * (1.0f - eased) + m_ToCover * eased;
     m_Shown.lightning = m_From.lightning * (1.0f - eased) + m_ToLightning * eased;
+    m_Shown.rain = m_From.rain * (1.0f - eased) + m_ToRain * eased;
     if (t < 1.0f)
     {
         Deki::Time::NoteTimeDrivenFrame();
@@ -387,6 +391,11 @@ float SkyComponent::ShownCover() const
 float SkyComponent::ShownLightning() const
 {
     return m_HasWeather ? m_Shown.lightning : std::min(std::max(lightning, 0.0f), 1.0f);
+}
+
+float SkyComponent::ShownRain() const
+{
+    return m_HasWeather ? m_Shown.rain : std::min(std::max(rain, 0.0f), 1.0f);
 }
 
 float SkyComponent::CloudShade() const

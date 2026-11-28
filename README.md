@@ -76,7 +76,8 @@ Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
 | Cloud Change | How fast they form, grow and break up as they drift. 0 keeps their shapes. |
 | Cloud Shadows, Cloud Shadow Size | Soft shadows the clouds cast on the ground, and about how wide one is, in metres. |
 | Lightning | How often lightning flashes in the clouds, lighting them and the scene. |
-| Weather Change | Seconds the sky takes to turn to a new Cloud Style, Clouds or Lightning while the game runs. |
+| Rain | How hard it rains where the scene has a Rain (below). |
+| Weather Change | Seconds the sky takes to turn to a new Cloud Style, Clouds, Lightning or Rain while the game runs. |
 | High Shader, Cloud Shader | The shaders it draws with: `shaders/sky.shader` (High) and `shaders/sky-clouds.shader` (Mobile and Medium with clouds), or your own copies. |
 
 ### Haze
@@ -114,7 +115,7 @@ of the sun, the moon and the stars.
 
 ### Weather
 
-Set Cloud Style, Clouds and Lightning from a script and the sky turns to
+Set Cloud Style, Clouds, Lightning and Rain from a script and the sky turns to
 the new weather over Weather Change seconds: a clear day clouds over, darkens
 and breaks into a thunderstorm, and clears again. The clouds' look, their
 light, their shadows and the Time of Day's light all blend together. In the
@@ -123,11 +124,32 @@ editor outside Play an edit shows at once.
 ```cpp
 sky->cloudStyle = DekiSky::CloudStyle::Storm;
 sky->clouds = 0.85f;
-sky->lightning = 1.0f;  // the next Weather Change seconds bring the storm in
+sky->lightning = 1.0f;
+sky->rain = 1.0f;  // the next Weather Change seconds bring the storm in
 ```
 
 Lightning flashes inside the clouds, lighting them and, through the Time of
 Day, the whole scene, a flicker or two at a time.
+
+### Rain
+
+Add an object with a **Mesh** and a **Rain**. Thin streaks fall through a box
+round the camera that repeats wherever it goes, so the drops stay where they
+are in the world as it moves. The Sky's Rain says how hard it rains and
+changes with the weather; its Wind Direction slants the rain (Slant). The
+drops are lit by the scene's ambient light: dark under a storm, bright in
+its lightning. The GPU moves every drop, drawn over everything, the sky
+too; the CPU makes the mesh once. On the RG40XX H 1500 drops keep a storm
+at 60 fps. A board drawing in software draws no rain.
+
+| Setting | What it does |
+|---|---|
+| Rain | How hard it rains when the scene has no Sky. |
+| Drops | How many drops fall at the heaviest rain. |
+| Area | How wide the box of rain round the camera is, in metres. |
+| Fall Speed | Metres a second; real rain falls at about 9. |
+| Slant | How far the Sky's wind blows it sideways. |
+| Opacity | How much of what is behind a drop it hides. |
 
 ### Cloud shadows
 
