@@ -99,10 +99,14 @@ public:
     ///   1  the same in the sky's (and the ground's) light; alpha how far
     ///      the finer read wears the edges
     ///   2  towards the key light (rgb, 0 to 1 for -1 to 1); alpha the cover
+    ///      (CoverOf)
     ///   3  the style: red the wisps' share of the shape, green how closed
     ///      the deck is, blue how soon cloud hides the sky (an eighth),
     ///      alpha how large the clouds are (half)
     static void LightTexels(const Light& light, uint8_t* out);
+    /// How much of the sky `style` covers with the Sky's `cover`: some
+    /// styles close it more. The shaders take it in uColor's alpha.
+    static float CoverOf(CloudStyle style, float cover);
 
 private:
     Deki::Buffer<uint8_t> m_Pixels;

@@ -362,12 +362,13 @@ void SkyComponent::SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& ligh
         mesh->shaderParams = params;
     }
     // uColor: which way the wind blows (red, green) and how fast (blue), and
-    // whether there are clouds (alpha).
+    // how much of the sky the clouds cover (alpha, 0 for none).
     const float wind = windDirection * kDegrees;
     const auto byte = [](float v)
     { return static_cast<uint8_t>(std::lround(std::min(std::max(v, 0.0f), 1.0f) * 255.0f)); };
     const Deki::Color colour(byte(std::sin(wind) * 0.5f + 0.5f), byte(-std::cos(wind) * 0.5f + 0.5f),
-                             byte(cloudSpeed / kFastestWind), cloudy ? 255 : 0);
+                             byte(cloudSpeed / kFastestWind),
+                             cloudy ? std::max<uint8_t>(byte(CloudLayer::CoverOf(cloudStyle, clouds)), 1) : 0);
     if (mesh->shaderColor.r != colour.r || mesh->shaderColor.g != colour.g || mesh->shaderColor.b != colour.b ||
         mesh->shaderColor.a != colour.a)
     {

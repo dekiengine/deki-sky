@@ -94,6 +94,25 @@ constexpr float kBeamBrightness = 0.12f;
 constexpr float kSkyBrightness = 0.08f;
 constexpr float kGlowBrightness = 0.12f;
 
+// Each style: how much light the cloud stops, how far the edges wear,
+// the wisps' share, how closed the deck is, how soon cloud hides the
+// sky, how large the clouds are, and how much it adds to the cover.
+struct Look
+{
+    float absorb, wear, wisps, deck, opaque, size, moreCover;
+};
+constexpr Look kLooks[] = {
+    { 3.0f, 0.6f, 0.0f, 0.0f, 4.0f, 1.0f, 0.0f },    // Cumulus
+    { 3.5f, 0.45f, 0.0f, 0.0f, 3.5f, 1.2f, 0.3f },   // Broken
+    { 2.0f, 0.2f, 0.0f, 0.6f, 3.0f, 1.25f, 0.5f },   // Overcast
+    { 0.4f, 0.0f, 1.0f, 0.0f, 1.3f, 0.55f, 0.15f },  // Cirrus
+};
+
+const Look& LookOf(CloudStyle style)
+{
+    return kLooks[std::min(static_cast<int>(style), 3)];
+}
+
 }  // namespace
 
 float TilingNoise(float x, float y, int period, uint32_t seed)
@@ -275,6 +294,11 @@ bool CloudLayer::Make()
     return true;
 }
 
+float CloudLayer::CoverOf(CloudStyle style, float cover)
+{
+    return cover > 0.0f ? std::min(cover + LookOf(style).moreCover, 1.0f) : 0.0f;
+}
+
 void CloudLayer::LightTexels(const Light& light, uint8_t* out)
 {
     const auto byte = [](float v)
@@ -300,21 +324,8 @@ void CloudLayer::LightTexels(const Light& light, uint8_t* out)
     const Deki::Vector3 ground = (light.beam * std::max(light.toward.y, 0.0f) + light.sky) * kGroundAlbedo;
     // The side turned to the key light is lit by its beam and, once the
     // sun is down, by the bright twilight glow under it.
-    // Each style: how much light the cloud stops, how far the edges wear,
-    // the wisps' share, how closed the deck is, how soon cloud hides the
-    // sky, how large the clouds are, and how much it adds to the cover.
-    struct Look
-    {
-        float absorb, wear, wisps, deck, opaque, size, moreCover;
-    };
-    static constexpr Look kLooks[] = {
-        { 3.0f, 0.6f, 0.0f, 0.0f, 4.0f, 1.0f, 0.0f },    // Cumulus
-        { 3.5f, 0.45f, 0.0f, 0.0f, 3.5f, 1.2f, 0.3f },   // Broken
-        { 2.0f, 0.2f, 0.0f, 0.6f, 3.0f, 1.25f, 0.5f },   // Overcast
-        { 0.4f, 0.0f, 1.0f, 0.0f, 1.3f, 0.55f, 0.15f },  // Cirrus
-    };
-    const Look& look = kLooks[std::min(static_cast<int>(light.style), 3)];
-    const float cover = std::min(light.cover + look.moreCover * (light.cover > 0.0f ? 1.0f : 0.0f), 1.0f);
+    const Look& look = LookOf(light.style);
+    const float cover = CoverOf(light.style, light.cover);
     put(0, encode(light.beam * kBeamBrightness + light.glow * kGlowBrightness), look.absorb / 8.0f);
     put(1, encode((light.sky + ground) * kSkyBrightness), look.wear);
     put(2, light.toward.Normalized() * 0.5f + Deki::Vector3(0.5f, 0.5f, 0.5f), cover);
