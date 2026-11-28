@@ -4,6 +4,7 @@
 #include "DekiSkyAPI.h"
 #include "SunPath.h"
 
+#include <deki/Color.h>
 #include <deki/Component.h>
 #include <deki/Vector.h>
 #include <deki/reflection/ObjectRef.h>
@@ -101,6 +102,12 @@ public:
     float ambientStrength = 0.5f;
 
     DEKI_GROUP("Lights")
+    DEKI_TOOLTIP("The ground's colour. The light it throws back lights what faces down: the undersides of things, "
+                 "the shade under a roof.")
+    DEKI_EXPORT
+    Deki::Color groundColor = Deki::Color(118, 114, 100);
+
+    DEKI_GROUP("Lights")
     DEKI_TOOLTIP("How far the eye adjusts in the dark: the night is drawn up to this many times brighter than its "
                  "light alone. 1 shows the night as dark as it is. The Sky follows it too.")
     DEKI_RANGE(1, 1000)
@@ -135,6 +142,9 @@ private:
         float hour, latitude, north, sunStrength, ambientStrength, nightBrightness, moonAge;
         MoonCycle moon;
         int32_t dayOfYear;
+        Deki::Color groundColor;
+        float cloudShade;
+        bool cloudShadows;
         const void* sun;
         const void* ambient;
         bool operator==(const Inputs& o) const;

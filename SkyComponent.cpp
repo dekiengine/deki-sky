@@ -335,6 +335,80 @@ SkyComponent::Lighting SkyComponent::Look() const
     return lighting;
 }
 
+void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key)
+{
+    if (!shades)
+    {
+        m_Shade = Deki3D::CloudShade3D{};
+        return;
+    }
+    // Made at once when the style or the cover changes; while the clouds
+    // change shape, made again a few rows a frame into a second map, which
+    // takes the first's place when done.
+    constexpr int kTexels = CloudLayer::kShadeSide * CloudLayer::kShadeSide;
+    constexpr int kRowsAFrame = 16;
+    const double seconds = static_cast<double>(Deki::Time::GetTimeUs()) / 1e6;
+    const float rate = std::min(std::max(cloudChange, 0.0f), 1.0f) * CloudLayer::kFastestChange;
+    const float phase = static_cast<float>(std::fmod(seconds * rate, 6.2831853 * 100.0));
+    bool made = false;
+    if (cloudStyle != m_ShadeStyle || clouds != m_ShadeCover || m_ShadePixels.Empty())
+    {
+        if (!m_ShadePixels.Allocate(kTexels, Deki::Memory::External))
+        {
+            m_Shade = Deki3D::CloudShade3D{};
+            return;
+        }
+        m_Clouds.ShadeMap(cloudStyle, clouds, phase, m_ShadePixels.Data());
+        m_ShadeStyle = cloudStyle;
+        m_ShadeCover = clouds;
+        m_ShadeRow = 0;
+        made = true;
+    }
+    else if (rate > 0.0f && m_ShadeNext.Allocate(kTexels, Deki::Memory::External))
+    {
+        if (m_ShadeRow == 0)
+        {
+            m_ShadePhase = phase;
+        }
+        m_Clouds.ShadeRows(cloudStyle, clouds, m_ShadePhase, m_ShadeRow, kRowsAFrame, m_ShadeNext.Data());
+        m_ShadeRow += kRowsAFrame;
+        if (m_ShadeRow >= CloudLayer::kShadeSide)
+        {
+            std::swap(m_ShadePixels, m_ShadeNext);
+            m_ShadeRow = 0;
+            made = true;
+        }
+    }
+    if (made)
+    {
+        m_ShadeTexture.pixels = m_ShadePixels.Data();
+        m_ShadeTexture.format = Deki3D::TexelFormat::ALPHA8;
+        m_ShadeTexture.width = CloudLayer::kShadeSide;
+        m_ShadeTexture.height = CloudLayer::kShadeSide;
+        m_ShadeTexture.widthShift = CloudLayer::kShadeShift;
+        m_ShadeTexture.heightShift = CloudLayer::kShadeShift;
+        m_ShadeTexture.filter = Deki::TextureFilter::Bilinear;
+        m_ShadeTexture.revision = Deki3D::NextRevision();
+    }
+    // The clouds overhead along the key light: the ground at x, z is shaded
+    // by the cloud at x + key.x / key.y * height, and the wind moves them on.
+    const float perMetre = CloudLayer::ShadePerMetre(cloudStyle, cloudShadowSize);
+    const float skyPerMetre = CloudLayer::SkyPerMetre(cloudStyle);
+    const float up = std::max(key.y, 0.1f);
+    const float wind = windDirection * kDegrees;
+    // As fast across the map as the clouds overhead move across theirs.
+    const double blown = seconds * cloudSpeed * CloudLayer::WindToMap();
+    const auto repeat = [](double v) { return static_cast<float>(v - std::floor(v)); };
+    m_Shade.map = &m_ShadeTexture;
+    m_Shade.perMetre = perMetre;
+    m_Shade.offsetX = repeat(key.x / up * CloudLayer::kHeightMetres * skyPerMetre - std::sin(wind) * blown);
+    m_Shade.offsetZ = repeat(key.z / up * CloudLayer::kHeightMetres * skyPerMetre + std::cos(wind) * blown);
+    if (cloudSpeed > 0.0f || rate > 0.0f)
+    {
+        Deki::Time::NoteTimeDrivenFrame();
+    }
+}
+
 void SkyComponent::SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& lighting)
 {
     Deki3D::MeshComponent* mesh = GetOwner() ? GetOwner()->GetComponent<Deki3D::MeshComponent>() : nullptr;
@@ -392,6 +466,16 @@ const Deki3D::Mesh3D* SkyComponent::ProvideMeshSeen(const Deki3D::MeshView& view
     const float far = FarPlaneFrom(view.toClip, view.eye);
     Prepare(view.eye, far > 0.0f ? far * kDomeShare : 1000.0f, view.pixelsAtOne);
     return m_Built ? &m_Mesh : nullptr;
+}
+
+bool SkyComponent::ProvideCloudShade(Deki3D::CloudShade3D& out) const
+{
+    if (!m_Shade.map)
+    {
+        return false;
+    }
+    out = m_Shade;
+    return true;
 }
 
 bool SkyComponent::ProvideHaze(Deki3D::Haze3D& out) const
@@ -622,15 +706,17 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
         lit.exposure = light.exposure;
         lit.cover = clouds;
         lit.style = cloudStyle;
+        lit.change = std::min(std::max(cloudChange, 0.0f), 1.0f);
         uint8_t texels[CloudLayer::kLightTexels * 4];
         CloudLayer::LightTexels(lit, texels);
         if (!m_CloudLightTexture.pixels || !std::equal(texels, texels + sizeof(texels), m_CloudLight))
         {
             std::copy(texels, texels + sizeof(texels), m_CloudLight);
-            SetTexture(m_CloudLightTexture, m_CloudLight, CloudLayer::kLightTexels, 2, 1, 0,
+            SetTexture(m_CloudLightTexture, m_CloudLight, CloudLayer::kLightTexels, CloudLayer::kLightShift, 1, 0,
                        Deki::TextureFilter::Point);
         }
     }
+    PlaceShade(cloudy && cloudShadows, key);
     SetUpMaterials(drawn, cloudy);
     // A sky still being worked out comes in over the next frames, so a view
     // that draws only on a change keeps drawing until it is shown.

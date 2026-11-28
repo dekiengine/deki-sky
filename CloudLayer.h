@@ -60,7 +60,12 @@ public:
     /// across the sky.
     static constexpr float kHeightMetres = 1500.0f;
     /// Texels of the colours the shaders light the map with.
-    static constexpr int kLightTexels = 4;
+    static constexpr int kLightTexels = 8;
+    static constexpr int kLightShift = 3;
+    /// How much the clouds grow and shrink as they change (ChangeAt), in
+    /// rank, and the fastest they do, in radians a second.
+    static constexpr float kChange = 0.2f;
+    static constexpr float kFastestChange = 0.2f;
     /// The brightest light they hold: a texel v is light (v * v) * this.
     static constexpr float kLightRange = 16.0f;
 
@@ -75,6 +80,7 @@ public:
         float exposure = kSkyExposure;                           // as the sky is drawn (Daylight)
         float cover = 0.4f;                                      // 0 a clear sky, 1 overcast
         CloudStyle style = CloudStyle::Cumulus;
+        float change = 0.0f;  // how fast the clouds change, 0 to 1 (the Sky's Cloud Change)
     };
 
     /// Makes the map. False when there is not enough memory.
@@ -103,13 +109,43 @@ public:
     ///   3  the style: red the wisps' share of the shape, green how closed
     ///      the deck is, blue how soon cloud hides the sky (an eighth),
     ///      alpha how large the clouds are (half)
+    ///   4  alpha how fast the clouds change (ChangeAt), 1 kFastestChange
+    ///   5 to 7 unused
     static void LightTexels(const Light& light, uint8_t* out);
     /// How much of the sky `style` covers with the Sky's `cover`: some
     /// styles close it more. The shaders take it in uColor's alpha.
     static float CoverOf(CloudStyle style, float cover);
+    /// How much of the sun's beam clouds of `style` hold back with the Sky's
+    /// `cover`, on average over the sky: their cover times how much light
+    /// one stops. Thin cirrus stops little; a deck nearly all.
+    static float Shade(CloudStyle style, float cover);
     /// The look of `style` as the Mobile and Medium shader takes it in
     /// uParams: how much finer the map is read, how wispy, how closed a deck.
     static Deki::Vector3 LookOf(CloudStyle style);
+
+    /// Texels a side of the shade the clouds cast (ShadeMap).
+    static constexpr int kShadeSide = 128;
+    static constexpr int kShadeShift = 7;
+    /// The shade clouds of `style` cast with the Sky's `cover`, laid flat:
+    /// kShadeSide rows of kShadeSide bytes, each how much of the sun's beam
+    /// gets through, 255 all of it. The map's shape, a block of texels
+    /// to a byte, so it is soft. The map must be made.
+    /// `phase` is how far the clouds have changed (ChangeAt).
+    void ShadeMap(CloudStyle style, float cover, float phase, uint8_t* out) const;
+    /// ShadeMap's rows `first` to `first + count - 1` only, into `out`'s.
+    void ShadeRows(CloudStyle style, float cover, float phase, int first, int count, uint8_t* out) const;
+    /// How the clouds grow (up to 1) and shrink (down to -1) at map place
+    /// (`u`, `v`), in repeats, `phase` radians on: slow waves that repeat
+    /// with the map. The shaders' ChangeAt.
+    static float ChangeAt(float u, float v, float phase);
+    /// Repeats of the map the wind moves a second, a metre a second.
+    static float WindToMap();
+    /// Repeats of the shade map a metre of ground, for a cloud's shadow
+    /// about `shadowSize` metres wide.
+    static float ShadePerMetre(CloudStyle style, float shadowSize);
+    /// Repeats of the map a metre across the sky overhead, clouds
+    /// kHeightMetres up: how far the shade moves as the sun does.
+    static float SkyPerMetre(CloudStyle style);
 
 private:
     Deki::Buffer<uint8_t> m_Pixels;

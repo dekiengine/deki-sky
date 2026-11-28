@@ -85,11 +85,32 @@ public:
     CloudStyle cloudStyle = CloudStyle::Cumulus;
 
     DEKI_GROUP("Clouds")
-    DEKI_TOOLTIP("How fast the wind moves the clouds, in metres a second. Real clouds drift at 5 to 15; faster shows "
-                 "the motion better in a game.")
+    DEKI_TOOLTIP("The clouds cast soft shadows on the ground, drifting with the wind: the sun's light is held back "
+                 "under them. Off, the Time of Day dims the sun by how much they cover instead.")
+    DEKI_EXPORT
+    bool cloudShadows = true;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("About how wide a cloud's shadow is on the ground, in metres. Real clouds cast shadows hundreds of "
+                 "metres wide; a small game world looks best with shadows a fraction of what the camera sees.")
+    DEKI_RANGE(1, 10000)
+    DEKI_VISIBLE_WHEN(cloudShadows, 1)
+    DEKI_EXPORT
+    float cloudShadowSize = 40.0f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("How fast the wind moves the clouds and their shadows, in metres a second. Real clouds drift at 5 to "
+                 "15.")
     DEKI_RANGE(0, 100)
     DEKI_EXPORT
-    float cloudSpeed = 30.0f;
+    float cloudSpeed = 10.0f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("How fast the clouds form, grow and break up as they drift, and their shadows with them: 0 keeps "
+                 "their shapes, 1 changes them in about half a minute.")
+    DEKI_SLIDER(0, 1)
+    DEKI_EXPORT
+    float cloudChange = 0.5f;
 
     DEKI_GROUP("Clouds")
     DEKI_TOOLTIP("Which way the wind blows the clouds, in degrees round the vertical axis: 0 towards -Z, 90 towards "
@@ -121,6 +142,7 @@ public:
     bool IsBackdrop() const override { return true; }
     /// The air's haze, in the sky's colours at the horizon.
     bool ProvideHaze(Deki3D::Haze3D& out) const override;
+    bool ProvideCloudShade(Deki3D::CloudShade3D& out) const override;
 
 private:
     /// What the sky is drawn for this frame.
@@ -134,6 +156,11 @@ private:
         float north = 0.0f;
         DaylightSettings settings;
     };
+
+    /// Makes the shade the clouds cast when they change, and lays it under
+    /// the clouds this frame, along `key` (towards the key light); none
+    /// unless `shades`.
+    void PlaceShade(bool shades, const Deki::Vector3& key);
 
     /// The sun, the moon and the knobs: a Time of Day's, else the scene's
     /// directional Light as the sun.
@@ -169,6 +196,18 @@ private:
     Deki3D::Texture3D m_Multiple;
     CloudLayer m_Clouds;
     Deki3D::Texture3D m_CloudTexture;
+    // The shade the clouds cast (CloudLayer::ShadeMap), made for that style
+    // and cover, and where it lies this frame.
+    Deki::Buffer<uint8_t> m_ShadePixels;
+    Deki3D::Texture3D m_ShadeTexture;
+    CloudStyle m_ShadeStyle = CloudStyle::Cumulus;
+    float m_ShadeCover = -1.0f;
+    // The shade being made a few rows a frame while the clouds change, and
+    // how far they had changed when it was begun.
+    Deki::Buffer<uint8_t> m_ShadeNext;
+    int m_ShadeRow = 0;
+    float m_ShadePhase = 0.0f;
+    Deki3D::CloudShade3D m_Shade;
     uint8_t m_CloudLight[CloudLayer::kLightTexels * 4] = {};
     Deki3D::Texture3D m_CloudLightTexture;
 

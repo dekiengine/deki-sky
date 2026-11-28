@@ -226,3 +226,65 @@ TEST(Clouds, ThickCloudsAreThickerAroundToo)
 }
 
 }  // namespace
+
+TEST(CloudLayer, ADeckHoldsBackMoreSunThanThinWisps)
+{
+    EXPECT_EQ(DekiSky::CloudLayer::Shade(DekiSky::CloudStyle::Cumulus, 0.0f), 0.0f) << "no clouds, all the sun";
+    EXPECT_GT(DekiSky::CloudLayer::Shade(DekiSky::CloudStyle::Overcast, 0.6f), 0.8f);
+    EXPECT_LT(DekiSky::CloudLayer::Shade(DekiSky::CloudStyle::Cirrus, 0.6f), 0.3f);
+    EXPECT_GT(DekiSky::CloudLayer::Shade(DekiSky::CloudStyle::Cumulus, 0.6f),
+              DekiSky::CloudLayer::Shade(DekiSky::CloudStyle::Cumulus, 0.3f));
+}
+
+TEST(CloudLayer, TheShadeIsDarkUnderCloudAndClearElsewhere)
+{
+    DekiSky::CloudLayer layer;
+    ASSERT_TRUE(layer.Make());
+    std::vector<uint8_t> clear(DekiSky::CloudLayer::kShadeSide * DekiSky::CloudLayer::kShadeSide);
+    std::vector<uint8_t> some(clear.size());
+    layer.ShadeMap(DekiSky::CloudStyle::Cumulus, 0.0f, 0.0f, clear.data());
+    layer.ShadeMap(DekiSky::CloudStyle::Cumulus, 0.4f, 0.0f, some.data());
+    int lit = 0;
+    int dark = 0;
+    for (size_t i = 0; i < clear.size(); ++i)
+    {
+        EXPECT_EQ(clear[i], 255) << "no clouds, no shade";
+        lit += some[i] > 230;
+        dark += some[i] < 40;
+    }
+    // Some of the ground under cloud, more of it in the sun.
+    EXPECT_GT(dark, static_cast<int>(some.size() / 20));
+    EXPECT_GT(lit, static_cast<int>(some.size() / 3));
+    EXPECT_NEAR(1.0f / DekiSky::CloudLayer::ShadePerMetre(DekiSky::CloudStyle::Cumulus, 40.0f), 320.0f, 1.0f)
+        << "eight shadows across a repeat";
+}
+
+TEST(CloudLayer, CloudsChangeSlowlyAndRepeatWithTheMap)
+{
+    using DekiSky::CloudLayer;
+    // Repeats with the map, so no seam.
+    EXPECT_NEAR(CloudLayer::ChangeAt(0.1f, 0.3f, 2.0f), CloudLayer::ChangeAt(1.1f, -0.7f, 2.0f), 1e-4f);
+    // Within -1 to 1, and different later.
+    float most = 0.0f;
+    float moved = 0.0f;
+    for (int i = 0; i < 64; ++i)
+    {
+        const float u = static_cast<float>(i) / 64.0f;
+        const float v = static_cast<float>(i * 7 % 64) / 64.0f;
+        most = std::max(most, std::fabs(CloudLayer::ChangeAt(u, v, 0.0f)));
+        moved += std::fabs(CloudLayer::ChangeAt(u, v, 2.0f) - CloudLayer::ChangeAt(u, v, 0.0f));
+    }
+    EXPECT_LE(most, 1.0f);
+    EXPECT_GT(moved / 64.0f, 0.2f);
+
+    CloudLayer layer;
+    ASSERT_TRUE(layer.Make());
+    std::vector<uint8_t> whole(CloudLayer::kShadeSide * CloudLayer::kShadeSide);
+    std::vector<uint8_t> rows(whole.size());
+    layer.ShadeMap(DekiSky::CloudStyle::Cumulus, 0.4f, 1.5f, whole.data());
+    for (int first = 0; first < CloudLayer::kShadeSide; first += 16)
+    {
+        layer.ShadeRows(DekiSky::CloudStyle::Cumulus, 0.4f, 1.5f, first, 16, rows.data());
+    }
+    EXPECT_EQ(rows, whole) << "made a few rows at a time, the same";
+}

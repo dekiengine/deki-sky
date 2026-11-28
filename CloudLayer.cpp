@@ -299,6 +299,83 @@ float CloudLayer::CoverOf(CloudStyle style, float cover)
     return cover > 0.0f ? std::min(cover + StyleLook(style).moreCover, 1.0f) : 0.0f;
 }
 
+float CloudLayer::Shade(CloudStyle style, float cover)
+{
+    // A cloud as thick as the style's stops 1 - e^-absorb of the beam.
+    return CoverOf(style, cover) * (1.0f - std::exp(-StyleLook(style).absorb));
+}
+
+float CloudLayer::ChangeAt(float u, float v, float phase)
+{
+    constexpr float kTurn = 6.2831853f;
+    const float a = std::sin(kTurn * (3.0f * u + v) + phase);
+    const float b = std::sin(kTurn * (2.0f * v - u) - phase * 0.77f);
+    const float c = std::sin(kTurn * (2.0f * u - 3.0f * v) + phase * 0.61f + 1.7f);
+    return (a + b + c) * (1.0f / 3.0f);
+}
+
+float CloudLayer::WindToMap()
+{
+    return kDomeScale / (1.0f + kDomeLift) / kHeightMetres;
+}
+
+void CloudLayer::ShadeMap(CloudStyle style, float cover, float phase, uint8_t* out) const
+{
+    ShadeRows(style, cover, phase, 0, kShadeSide, out);
+}
+
+void CloudLayer::ShadeRows(CloudStyle style, float cover, float phase, int first, int count, uint8_t* out) const
+{
+    // As the shaders lay cloud: a texel whose rank is over 1 - cover is
+    // cloud, the more the further over, and a deck closes the rest. A byte
+    // is a block of texels' share of cloud, so the shade is soft; cloud
+    // stops e^-(how much) of the beam.
+    const Look& look = StyleLook(style);
+    const float covers = CoverOf(style, cover);
+    const float from = 1.0f - covers;
+    const float span = std::max(covers, 0.02f);
+    const float deck = covers > 0.0f ? look.deck : 0.0f;
+    constexpr int kBlock = kSide / kShadeSide;
+    for (int y = first; y < first + count && y < kShadeSide; ++y)
+    {
+        for (int x = 0; x < kShadeSide; ++x)
+        {
+            float density = 0.0f;
+            if (covers > 0.0f)
+            {
+                // The change is slow across the map: one for the block.
+                const float grows = kChange * ChangeAt((static_cast<float>(x) + 0.5f) / kShadeSide,
+                                                       (static_cast<float>(y) + 0.5f) / kShadeSide, phase);
+                for (int by = 0; by < kBlock; ++by)
+                {
+                    for (int bx = 0; bx < kBlock; ++bx)
+                    {
+                        const float rank = RankAt(x * kBlock + bx, y * kBlock + by) + grows;
+                        density += std::min(std::max((rank - from) / span, 0.0f), 1.0f);
+                    }
+                }
+                density /= static_cast<float>(kBlock * kBlock);
+            }
+            const float through = std::exp(-(density * 2.0f + deck) * look.absorb);
+            out[y * kShadeSide + x] = static_cast<uint8_t>(std::lround(through * 255.0f));
+        }
+    }
+}
+
+float CloudLayer::ShadePerMetre(CloudStyle style, float shadowSize)
+{
+    // About eight clouds across the map; larger clouds read coarser.
+    constexpr float kCloudsAcross = 8.0f;
+    return 1.0f / (std::max(shadowSize, 1.0f) * kCloudsAcross * StyleLook(style).size);
+}
+
+float CloudLayer::SkyPerMetre(CloudStyle style)
+{
+    // Overhead the dome lays kDomeScale / (1 + kDomeLift) repeats over the
+    // clouds' height.
+    return kDomeScale / (1.0f + kDomeLift) / kHeightMetres / StyleLook(style).size;
+}
+
 Deki::Vector3 CloudLayer::LookOf(CloudStyle style)
 {
     const Look& look = StyleLook(style);
@@ -336,6 +413,11 @@ void CloudLayer::LightTexels(const Light& light, uint8_t* out)
     put(1, encode((light.sky + ground) * kSkyBrightness), look.wear);
     put(2, light.toward.Normalized() * 0.5f + Deki::Vector3(0.5f, 0.5f, 0.5f), cover);
     put(3, Deki::Vector3(look.wisps, look.deck, look.opaque / 8.0f), look.size / 2.0f);
+    put(4, Deki::Vector3(), light.change);
+    for (int texel = 5; texel < kLightTexels; ++texel)
+    {
+        put(texel, Deki::Vector3(), 0.0f);
+    }
 }
 
 }  // namespace DekiSky

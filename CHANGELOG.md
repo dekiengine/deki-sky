@@ -6,6 +6,20 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **Light from the sky and the ground.** Time of Day lights the ambient
+  Light by sky and ground: the sky's colour on what faces up, and on what
+  faces down the light thrown back by the ground, in its new Ground Color.
+- **Clouds dim the light.** Time of Day reads the scene's Sky: its clouds
+  hold back the sun and the moon, and turn the sky's light grey. An
+  overcast day is about as bright in the shade as a clear one, and its sun
+  casts no shadows.
+- **Cloud shadows**: soft shadows the clouds cast on the ground, drifting
+  with the wind (Cloud Shadows, on by default, and Cloud Shadow Size). The
+  Sky gives deki-3d a small map of them (128 x 128, made again a few rows a
+  frame while the clouds change); each pixel reads it once. Off, the sun is
+  dimmed all over instead.
+- **Clouds change shape**: they form, grow and break up as they drift, and
+  their shadows with them (Cloud Change).
 - **Sky.** The sky from how air and haze scatter sunlight (Hillaire 2020),
   with the sun's and the moon's disks and stars that turn with the night. It
   is drawn behind the scene's other meshes, just inside the far plane, round

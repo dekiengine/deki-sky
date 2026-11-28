@@ -38,6 +38,16 @@ struct DaylightSettings
     /// How bright the moon is for its phase, 1 when full (SunPath.h's
     /// MoonBrightness).
     float moonBrightness = 1.0f;
+    /// How much of the light on it the ground throws back, per channel,
+    /// linear: what faces down is lit by that.
+    Deki::Vector3 groundAlbedo = Deki::Vector3(0.18f, 0.17f, 0.13f);
+    /// How much of the sun's beam the clouds hold back, 0 to 1: their cover
+    /// times how much light one stops (CloudLayer::Shade). What they hold
+    /// back comes through as grey light from all over the sky instead.
+    float cloudShade = 0.0f;
+    /// The clouds cast shadows of their own (the Sky's Cloud Shadows): the
+    /// sun keeps its strength, held back only under them.
+    bool cloudShadows = false;
 };
 
 /// A moment of the day.
@@ -48,7 +58,10 @@ struct Daylight
     /// when below the horizon. In display terms, ready for a Light.
     Deki::Vector3 sun;
     Deki::Vector3 moon;
+    /// The sky's light on what faces up, and the light off the ground on
+    /// what faces down, for an ambient Light by sky and ground.
     Deki::Vector3 ambient;
+    Deki::Vector3 ground;
     /// What the sky's radiance is multiplied by before it is tone mapped.
     float exposure = kSkyExposure;
     /// How much the eye has adjusted: 1 by day, up to Night Brightness.

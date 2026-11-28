@@ -64,10 +64,26 @@ Daylight DaylightAt(const Atmosphere& air, const Deki::Vector3& sun, const Deki:
     out.adaptation = std::min(std::max(std::pow(groundHigh / std::max(ground, 1e-9f), kAdjusts), 1.0f),
                               std::max(settings.nightBrightness, 1.0f));
     const float seen = out.adaptation;
-    out.sun = ForLights(Beam(air, sun.y) * (seen / beamHigh)) * settings.sunStrength;
-    out.moon = ForLights(Beam(air, moon.y) * kMoonTint * (moonShare * seen / beamHigh)) * settings.sunStrength;
-    out.ambient = ForLights((air.SkyIrradiance(sun.y) + air.SkyIrradiance(moon.y) * moonShare) * (seen / skyHigh)) *
-                  settings.ambientStrength;
+    // Clouds hold back part of the beams and of the blue sky. Of the light
+    // on them, about a fifth comes through a deck, grey, from all over: an
+    // overcast day is about as bright in the shade as a clear one, and has
+    // no sun to cast shadows.
+    constexpr float kThrough = 0.18f;
+    const float shade = std::min(std::max(settings.cloudShade, 0.0f), 1.0f);
+    const Deki::Vector3 sunBeam = Beam(air, sun.y);
+    const Deki::Vector3 moonBeam = Beam(air, moon.y) * kMoonTint * moonShare;
+    const Deki::Vector3 sky = air.SkyIrradiance(sun.y) + air.SkyIrradiance(moon.y) * moonShare;
+    const Deki::Vector3 onClouds = sunBeam * std::max(sun.y, 0.0f) + moonBeam * std::max(moon.y, 0.0f) + sky;
+    const float grey = Luminance(onClouds) * kThrough * shade;
+    const Deki::Vector3 diffuse = sky * (1.0f - shade) + Deki::Vector3(grey, grey, grey);
+    const float beamThrough = settings.cloudShadows ? 1.0f : 1.0f - shade;
+    out.sun = ForLights(sunBeam * (beamThrough * seen / beamHigh)) * settings.sunStrength;
+    out.moon = ForLights(moonBeam * (beamThrough * seen / beamHigh)) * settings.sunStrength;
+    out.ambient = ForLights(diffuse * (seen / skyHigh)) * settings.ambientStrength;
+    // Level ground lit by the sun, the moon and the sky, thrown back up.
+    const Deki::Vector3 onGround =
+        (sunBeam * std::max(sun.y, 0.0f) + moonBeam * std::max(moon.y, 0.0f)) * (1.0f - shade) + diffuse;
+    out.ground = ForLights(onGround * settings.groundAlbedo * (seen / skyHigh)) * settings.ambientStrength;
     out.exposure = kSkyExposure * seen;
     out.night = 1.0f - Smooth(std::sin(-14.0f * 3.14159265f / 180.0f), std::sin(-4.0f * 3.14159265f / 180.0f), sun.y);
     return out;

@@ -62,6 +62,34 @@ TEST(Daylight, ASunUnderTheHorizonGivesNoLightAndTheMoonDoes)
     EXPECT_GT(night.moon.z, night.moon.x);
 }
 
+TEST(Daylight, TheGroundThrowsBackItsShareOfTheLight)
+{
+    DaylightSettings black;
+    black.groundAlbedo = Deki::Vector3(0.0f, 0.0f, 0.0f);
+    DaylightSettings green;
+    green.groundAlbedo = Deki::Vector3(0.05f, 0.2f, 0.05f);
+    const Daylight none = At(60.0f, black);
+    const Daylight grass = At(60.0f, green);
+    EXPECT_EQ(Luminance(none.ground), 0.0f) << "black ground throws nothing back";
+    EXPECT_GT(grass.ground.y, grass.ground.x * 1.5f) << "the ground's colour";
+    EXPECT_GT(Luminance(At(60.0f).ground), Luminance(At(5.0f).ground)) << "less light as the sun sinks";
+    EXPECT_EQ(Luminance(grass.ambient), Luminance(none.ambient)) << "the sky's light is the same";
+}
+
+TEST(Daylight, CloudsHoldBackTheSunAndLightTheShadeGrey)
+{
+    DaylightSettings overcast;
+    overcast.cloudShade = 0.9f;
+    const Daylight clear = At(60.0f);
+    const Daylight grey = At(60.0f, overcast);
+    EXPECT_LT(Luminance(grey.sun), Luminance(clear.sun) * 0.5f) << "little sun gets through";
+    // About as bright in the shade as a clear day, and greyer.
+    EXPECT_GT(Luminance(grey.ambient), Luminance(clear.ambient) * 0.7f);
+    EXPECT_LT(Luminance(grey.ambient), Luminance(clear.ambient) * 1.6f);
+    EXPECT_LT(grey.ambient.z / grey.ambient.x, clear.ambient.z / clear.ambient.x);
+    EXPECT_LT(Luminance(grey.ground), Luminance(clear.ground)) << "less light on the ground";
+}
+
 TEST(Daylight, TheEyeAdjustsAsItGetsDarkUpToNightBrightness)
 {
     DaylightSettings settings;

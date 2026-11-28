@@ -49,6 +49,8 @@ static const float kLightReach = 0.03;    // how far towards the light the map i
 static const float kSilver = 0.6;         // how strongly cloud scatters light onwards (the silver lining)
 static const float kSilverFit = 1.55 * kSilver - 0.55 * kSilver * kSilver * kSilver;  // Schlick's k for it
 static const float kPowder = 0.6;         // how dark the edges turned to the light are
+static const float kChange = 0.2;         // CloudLayer::kChange: how much the clouds grow and shrink
+static const float kFastestChange = 0.2;  // CloudLayer::kFastestChange
 static const float kDetail = 6.0;         // how much finer the map is read to wear the edges
 
 // A place 0 to 1 in a table of `size` entries, from its first entry to its
@@ -204,7 +206,18 @@ float3 ToDisplay(float3 light)
 // One of the clouds' light texels (CloudLayer::LightTexels).
 float4 CloudLight(float texel)
 {
-    return uTexture4.Sample(uTexture4Sampler, float2((texel + 0.5) / 4.0, 0.5));
+    return uTexture4.Sample(uTexture4Sampler, float2((texel + 0.5) / 8.0, 0.5));
+}
+
+// How the clouds grow (up to 1) and shrink (down to -1) at map place `at`
+// as time goes on (`phase`): three slow waves across the map, each its own
+// way, repeating with it (CloudLayer::ChangeAt: keep the two alike).
+float ChangeAt(float2 at, float phase)
+{
+    const float a = sin(6.2831853 * (3.0 * at.x + at.y) + phase);
+    const float b = sin(6.2831853 * (2.0 * at.y - at.x) - phase * 0.77);
+    const float c = sin(6.2831853 * (2.0 * at.x - 3.0 * at.y) + phase * 0.61 + 1.7);
+    return (a + b + c) * (1.0 / 3.0);
 }
 
 // The clouds seen along `view`, `look` how large (x: how much finer the map
@@ -251,8 +264,16 @@ float4 CloudsAt(float3 view, float3 look)
         shape = lerp(shape, wisp, wisps);
     }
     const float from = 1.0 - uColor.a;
-    // Clear sky, unless a deck closes it, or under the horizon: no more.
-    if ((shape <= from && deck <= 0.0) || view.y <= 0.0)
+    // Clear sky, unless a deck closes it, or under the horizon: no more. Far
+    // enough from cloud, whatever the clouds' change does here.
+    if ((shape + kChange <= from && deck <= 0.0) || view.y <= 0.0)
+    {
+        return float4(0.0, 0.0, 0.0, 0.0);
+    }
+    // The clouds form, grow and break up as time goes on, as fast as the
+    // fifth light texel's alpha says.
+    shape += kChange * ChangeAt(here, uTime * CloudLight(4.0).a * kFastestChange);
+    if (shape <= from && deck <= 0.0)
     {
         return float4(0.0, 0.0, 0.0, 0.0);
     }

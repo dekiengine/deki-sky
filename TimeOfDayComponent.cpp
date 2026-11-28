@@ -1,6 +1,8 @@
 #include "TimeOfDayComponent.h"
 
 #include "Atmosphere.h"
+#include "CloudLayer.h"
+#include "SkyComponent.h"
 
 #include "deki-rendering/RenderingFeatures.h"
 #ifdef DEKI_FEATURE_LIGHTS
@@ -9,6 +11,7 @@
 
 #include <deki/Color.h>
 #include <deki/Object.h>
+#include <deki/Scene.h>
 #include <deki/Time.h>
 
 #include <algorithm>
@@ -37,6 +40,39 @@ DekiRendering::Light* FirstLight(const Deki::Object* owner, DekiRendering::Light
     return nullptr;
 }
 
+/// The first Sky in `owner`'s scene.
+const SkyComponent* FirstSky(const Deki::Object* owner)
+{
+    const Deki::Scene* scene = owner ? owner->GetOwnerScene() : nullptr;
+    if (!scene)
+    {
+        return nullptr;
+    }
+    const auto find = [](const auto& self, const Deki::Object* object) -> const SkyComponent*
+    {
+        if (const SkyComponent* sky = object->GetComponent<SkyComponent>())
+        {
+            return sky;
+        }
+        for (const Deki::Object* child : object->GetChildren())
+        {
+            if (const SkyComponent* sky = self(self, child))
+            {
+                return sky;
+            }
+        }
+        return nullptr;
+    };
+    for (const Deki::Object* root : scene->GetObjects())
+    {
+        if (const SkyComponent* sky = find(find, root))
+        {
+            return sky;
+        }
+    }
+    return nullptr;
+}
+
 /// Gives `light` the colour and intensity that make `value` (a colour times
 /// an intensity, per channel), or no intensity when it is dark.
 void Show(DekiRendering::Light& light, const Deki::Vector3& value)
@@ -50,6 +86,27 @@ void Show(DekiRendering::Light& light, const Deki::Vector3& value)
     const auto channel = [&](float v)
     { return static_cast<uint8_t>(std::lround(std::min(std::max(v / strongest, 0.0f), 1.0f) * 255.0f)); };
     light.color = Deki::Color(channel(value.x), channel(value.y), channel(value.z));
+    light.intensity = std::min(strongest, 8.0f);
+}
+
+/// Gives an ambient `light` the colours and intensity that make `sky` from
+/// above and `ground` from below (each a colour times an intensity).
+void ShowSkyAndGround(DekiRendering::Light& light, const Deki::Vector3& sky, const Deki::Vector3& ground)
+{
+    const float strongest = std::max({ sky.x, sky.y, sky.z, ground.x, ground.y, ground.z });
+    if (strongest <= 1e-4f)
+    {
+        light.intensity = 0.0f;
+        return;
+    }
+    const auto colour = [&](const Deki::Vector3& v)
+    {
+        const auto channel = [&](float c)
+        { return static_cast<uint8_t>(std::lround(std::min(std::max(c / strongest, 0.0f), 1.0f) * 255.0f)); };
+        return Deki::Color(channel(v.x), channel(v.y), channel(v.z));
+    };
+    light.color = colour(sky);
+    light.groundColor = colour(ground);
     light.intensity = std::min(strongest, 8.0f);
 }
 
@@ -72,7 +129,8 @@ bool TimeOfDayComponent::Inputs::operator==(const Inputs& o) const
 {
     return hour == o.hour && latitude == o.latitude && north == o.north && sunStrength == o.sunStrength &&
            ambientStrength == o.ambientStrength && nightBrightness == o.nightBrightness && moonAge == o.moonAge &&
-           moon == o.moon && dayOfYear == o.dayOfYear && sun == o.sun && ambient == o.ambient;
+           moon == o.moon && dayOfYear == o.dayOfYear && groundColor == o.groundColor && cloudShade == o.cloudShade &&
+           cloudShadows == o.cloudShadows && sun == o.sun && ambient == o.ambient;
 }
 
 Deki::Vector3 TimeOfDayComponent::SunDirection() const
@@ -108,6 +166,12 @@ DaylightSettings TimeOfDayComponent::Settings() const
     settings.ambientStrength = ambientStrength;
     settings.nightBrightness = nightBrightness;
     settings.moonBrightness = MoonLight();
+    const auto linear = [](uint8_t c)
+    {
+        const float v = c / 255.0f;
+        return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f);
+    };
+    settings.groundAlbedo = Deki::Vector3(linear(groundColor.r), linear(groundColor.g), linear(groundColor.b));
     return settings;
 }
 
@@ -150,8 +214,16 @@ void TimeOfDayComponent::LightScene()
         ambient = FirstLight(GetOwner(), DekiRendering::LightType::Ambient);
     }
 
+    // The scene's Sky's clouds hold back the sun: where they cast shadows
+    // of their own, under them only; otherwise all over, by how much they
+    // cover. Either way they grey the sky's light.
+    const SkyComponent* sky = FirstSky(GetOwner());
+    const float cloudShade = sky ? CloudLayer::Shade(sky->cloudStyle, sky->clouds) : 0.0f;
+    const bool cloudShadows = sky && sky->cloudShadows;
+
     const Inputs now{ hour,    latitude, north,     sunStrength, ambientStrength, nightBrightness,
-                      moonAge, moon,     dayOfYear, sun,         ambient };
+                      moonAge, moon,     dayOfYear, groundColor, cloudShade,      cloudShadows,
+                      sun,     ambient };
     if (m_HasApplied && now == m_Applied)
     {
         return;
@@ -161,7 +233,10 @@ void TimeOfDayComponent::LightScene()
 
     const Deki::Vector3 toSun = SunDirection();
     const Deki::Vector3 toMoon = MoonDirection();
-    const Daylight light = DaylightAt(EarthAtmosphere(), toSun, toMoon, Settings());
+    DaylightSettings settings = Settings();
+    settings.cloudShade = cloudShade;
+    settings.cloudShadows = cloudShadows;
+    const Daylight light = DaylightAt(EarthAtmosphere(), toSun, toMoon, settings);
     if (sun)
     {
         // One Light is the sun and the moon, whichever gives more light, so
@@ -172,7 +247,8 @@ void TimeOfDayComponent::LightScene()
     }
     if (ambient)
     {
-        Show(*ambient, light.ambient);
+        ambient->skyAndGround = true;
+        ShowSkyAndGround(*ambient, light.ambient, light.ground);
     }
 #endif
 }
