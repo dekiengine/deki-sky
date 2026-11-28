@@ -71,8 +71,8 @@ void PointFrom(DekiRendering::Light& light, const Deki::Vector3& toward)
 bool TimeOfDayComponent::Inputs::operator==(const Inputs& o) const
 {
     return hour == o.hour && latitude == o.latitude && north == o.north && sunStrength == o.sunStrength &&
-           ambientStrength == o.ambientStrength && nightBrightness == o.nightBrightness && dayOfYear == o.dayOfYear &&
-           sun == o.sun && ambient == o.ambient;
+           ambientStrength == o.ambientStrength && nightBrightness == o.nightBrightness && moonAge == o.moonAge &&
+           moon == o.moon && dayOfYear == o.dayOfYear && sun == o.sun && ambient == o.ambient;
 }
 
 Deki::Vector3 TimeOfDayComponent::SunDirection() const
@@ -82,7 +82,18 @@ Deki::Vector3 TimeOfDayComponent::SunDirection() const
 
 Deki::Vector3 TimeOfDayComponent::MoonDirection() const
 {
-    return SunDirection() * -1.0f;
+    if (moon == MoonCycle::Full)
+    {
+        return SunDirection() * -1.0f;
+    }
+    // moonAge is the age at noon; the moon ages with the hour.
+    const float age = moonAge + (hour - 12.0f) / 24.0f;
+    return DirectionOf(MoonPlace(hour, static_cast<float>(dayOfYear), age, latitude * kDegrees), north * kDegrees);
+}
+
+float TimeOfDayComponent::MoonLight() const
+{
+    return moon == MoonCycle::Full ? 1.0f : MoonBrightness(SunDirection().Dot(MoonDirection()));
 }
 
 float TimeOfDayComponent::StarAngle() const
@@ -96,6 +107,7 @@ DaylightSettings TimeOfDayComponent::Settings() const
     settings.sunStrength = sunStrength;
     settings.ambientStrength = ambientStrength;
     settings.nightBrightness = nightBrightness;
+    settings.moonBrightness = MoonLight();
     return settings;
 }
 
@@ -111,6 +123,7 @@ void TimeOfDayComponent::Update()
     {
         hour -= 24.0f;
         dayOfYear = dayOfYear % static_cast<int32_t>(kDaysInYear) + 1;
+        moonAge = std::fmod(moonAge + 1.0f, kSynodicMonth);
     }
     // The picture changes by itself, so a view that draws only on a change
     // keeps drawing.
@@ -137,7 +150,8 @@ void TimeOfDayComponent::LightScene()
         ambient = FirstLight(GetOwner(), DekiRendering::LightType::Ambient);
     }
 
-    const Inputs now{ hour, latitude, north, sunStrength, ambientStrength, nightBrightness, dayOfYear, sun, ambient };
+    const Inputs now{ hour,    latitude, north,     sunStrength, ambientStrength, nightBrightness,
+                      moonAge, moon,     dayOfYear, sun,         ambient };
     if (m_HasApplied && now == m_Applied)
     {
         return;

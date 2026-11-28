@@ -19,6 +19,13 @@ class Light;
 namespace DekiSky
 {
 
+/// How the moon moves.
+enum class MoonCycle : uint8_t
+{
+    Full = 0,  // always full, opposite the sun: every night is moonlit
+    Real = 1,  // its phases over 29.5 days, rising about 50 minutes later each day
+};
+
 DEKI_CATEGORY("3D")
 DEKI_DISPLAY_NAME("Time of Day")
 DEKI_DESCRIPTION("Moves the sun and the moon through the day and lights the scene by them: the sun's Light, its "
@@ -56,6 +63,19 @@ public:
     DEKI_EXPORT
     float north = 0.0f;
 
+    DEKI_TOOLTIP("How the moon moves. Full: always full, opposite the sun, so every night is moonlit. Real: it goes "
+                 "through its phases every 29.5 days and rises about 50 minutes later each day; around new moon "
+                 "the nights are dark and starry, and a thin moon gives little light.")
+    DEKI_EXPORT
+    MoonCycle moon = MoonCycle::Full;
+
+    DEKI_TOOLTIP("The moon's age today at noon, in days since new moon: 0 new, 7.4 first quarter, 14.8 full, 22 last "
+                 "quarter. It grows with the clock.")
+    DEKI_RANGE(0, 29.53)
+    DEKI_VISIBLE_WHEN(moon, Real)
+    DEKI_EXPORT
+    float moonAge = 14.8f;
+
     DEKI_GROUP("Lights")
     DEKI_TOOLTIP("The directional Light that is the sun by day and the moon by night. Empty takes the scene's first "
                  "directional Light.")
@@ -87,10 +107,11 @@ public:
     DEKI_EXPORT
     float nightBrightness = 60.0f;
 
-    /// Towards the sun and towards the moon, unit vectors in the world. The
-    /// moon is full, opposite the sun.
+    /// Towards the sun and towards the moon, unit vectors in the world.
     Deki::Vector3 SunDirection() const;
     Deki::Vector3 MoonDirection() const;
+    /// How bright the moon is for its phase, 1 when full.
+    float MoonLight() const;
     /// How far the stars have turned (SunPath.h's StarTurn).
     float StarAngle() const;
     DaylightSettings Settings() const;
@@ -111,7 +132,8 @@ private:
     /// it changes.
     struct Inputs
     {
-        float hour, latitude, north, sunStrength, ambientStrength, nightBrightness;
+        float hour, latitude, north, sunStrength, ambientStrength, nightBrightness, moonAge;
+        MoonCycle moon;
         int32_t dayOfYear;
         const void* sun;
         const void* ambient;

@@ -32,10 +32,11 @@ bool SkyTable::Resize(int width, int height)
 
 bool SkyTable::Alike(const Moment& a, const Moment& b)
 {
-    // 0.05 degrees of the sun's height is about this much of its cosine,
-    // where it changes fastest.
-    constexpr float kSunStep = 0.00087f;
-    return std::fabs(a.sunCos - b.sunCos) < kSunStep && std::fabs(a.exposure - b.exposure) <= 0.005f * b.exposure;
+    // 0.05 degrees between two directions: their dot this close to 1.
+    constexpr float kSameWay = 1.0f - 3.8e-7f;
+    return a.sun.Dot(b.sun) > kSameWay && a.moon.Dot(b.moon) > kSameWay &&
+           std::fabs(a.moonShare - b.moonShare) <= 0.005f * b.moonShare &&
+           std::fabs(a.exposure - b.exposure) <= 0.005f * b.exposure;
 }
 
 void SkyTable::Aim(const Moment& moment)
@@ -76,19 +77,17 @@ bool SkyTable::Work(const Atmosphere& air, int steps, int rows)
 
 void SkyTable::BuildRow(const Atmosphere& air, int row, int steps)
 {
-    // In the table's own frame the sun is towards +X; the moon is opposite.
-    const float sunCos = std::min(std::max(m_Back.sunCos, -1.0f), 1.0f);
-    const Deki::Vector3 sun(std::sqrt(1.0f - sunCos * sunCos), sunCos, 0.0f);
-    const Deki::Vector3 moon = sun * -1.0f;
-    const Deki::Vector3 towardSun(1.0f, 0.0f, 0.0f);
+    // The table's own frame: the key light towards +X.
+    const Deki::Vector3 towardKey(1.0f, 0.0f, 0.0f);
     const Deki::Vector3 side(0.0f, 0.0f, 1.0f);
     uint8_t* out = m_Pixels[1 - m_FrontIndex].Data() + static_cast<size_t>(row) * m_Width * 4;
     const float up = static_cast<float>(row) / static_cast<float>(m_Height - 1);
     for (int column = 0; column < m_Width; ++column)
     {
-        const float across = static_cast<float>(column) / static_cast<float>(m_Width - 1);
-        const Deki::Vector3 view = GridDirection(across, up, towardSun, side);
-        const Deki::Vector3 shown = ToDisplay(SkyRadiance(air, view, sun, moon, steps), m_Back.exposure);
+        const float across = static_cast<float>(column) / static_cast<float>(m_Width - 1) * 2.0f - 1.0f;
+        const Deki::Vector3 view = GridDirection(across, up, towardKey, side);
+        const Deki::Vector3 shown =
+            ToDisplay(SkyRadiance(air, view, m_Back.sun, m_Back.moon, m_Back.moonShare, steps), m_Back.exposure);
         out[column * 4 + 0] = static_cast<uint8_t>(std::lround(std::min(shown.x, 1.0f) * 255.0f));
         out[column * 4 + 1] = static_cast<uint8_t>(std::lround(std::min(shown.y, 1.0f) * 255.0f));
         out[column * 4 + 2] = static_cast<uint8_t>(std::lround(std::min(shown.z, 1.0f) * 255.0f));
@@ -109,7 +108,7 @@ Deki::Vector3 SkyTable::Sample(float across, float up) const
     {
         return Deki::Vector3(0.0f, 0.0f, 0.0f);
     }
-    const float x = std::min(std::max(std::fabs(across), 0.0f), 1.0f) * static_cast<float>(m_Width - 1);
+    const float x = std::min(std::max(across * 0.5f + 0.5f, 0.0f), 1.0f) * static_cast<float>(m_Width - 1);
     const float y = std::min(std::max(up, 0.0f), 1.0f) * static_cast<float>(m_Height - 1);
     const int x0 = std::min(static_cast<int>(x), m_Width - 2);
     const int y0 = std::min(static_cast<int>(y), m_Height - 2);

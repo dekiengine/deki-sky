@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CloudLayer.h"
 #include "Daylight.h"
 #include "DekiSkyAPI.h"
 #include "SkyTable.h"
@@ -43,8 +44,8 @@ public:
 
     DEKI_TOOLTIP("How the sky is drawn. Mobile colours the corners of a dome and costs almost nothing to draw, for a "
                  "handheld. Medium reads a table of the sky for each pixel. High works the light through the air out "
-                 "for each pixel on the GPU. Auto takes the platform's DEKI_SKY_QUALITY define, else High on a "
-                 "desktop and Mobile on OpenGL ES and boards without a GPU.")
+                 "for each pixel on the GPU. Clouds add one image read a pixel. Auto takes the platform's "
+                 "DEKI_SKY_QUALITY define, else High on a desktop and Mobile on OpenGL ES and boards without a GPU.")
     DEKI_EXPORT
     SkyQuality quality = SkyQuality::Auto;
 
@@ -63,9 +64,42 @@ public:
     DEKI_EXPORT
     int32_t stars = 400;
 
+    DEKI_TOOLTIP("How far away, in metres, things are half hidden by the air, fading into the sky's colour at the "
+                 "horizon, bluer by day, warmer towards a low sun, darker at night. 0 for none. Drawn on the GPU.")
+    DEKI_RANGE(0, 100000)
+    DEKI_EXPORT
+    float hazeDistance = 1000.0f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("How much of the sky the clouds cover: 0 a clear sky, 1 overcast. They are lit by the sun and the "
+                 "moon, orange and pink at sunset, and pass in front of them. 0 draws no clouds and costs nothing.")
+    DEKI_SLIDER(0, 1)
+    DEKI_EXPORT
+    float clouds = 0.35f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("How fast the wind moves the clouds, in metres a second.")
+    DEKI_RANGE(0, 50)
+    DEKI_EXPORT
+    float cloudSpeed = 8.0f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("Which way the wind blows the clouds, in degrees round the vertical axis: 0 towards -Z, 90 towards "
+                 "+X.")
+    DEKI_RANGE(-180, 180)
+    DEKI_EXPORT
+    float windDirection = 30.0f;
+
+    DEKI_GROUP("Shaders")
     DEKI_TOOLTIP("The shader the High sky draws with: this package's sky.shader, or one of your own made from it.")
     DEKI_EXPORT
     Deki::AssetRef<DekiRendering::ShaderAsset> highShader;
+
+    DEKI_GROUP("Shaders")
+    DEKI_TOOLTIP("The shader a Mobile or Medium sky with clouds draws with: this package's sky-clouds.shader, or "
+                 "one of your own made from it.")
+    DEKI_EXPORT
+    Deki::AssetRef<DekiRendering::ShaderAsset> cloudShader;
 
     /// The quality this build draws with: Quality, or what Auto picks here.
     SkyQuality DrawnQuality() const;
@@ -77,13 +111,16 @@ public:
     /// Drawn after the scene's other meshes, so they hide its pixels before
     /// they are worked out.
     bool IsBackdrop() const override { return true; }
+    /// The air's haze, in the sky's colours at the horizon.
+    bool ProvideHaze(Deki3D::Haze3D& out) const override;
 
 private:
     /// What the sky is drawn for this frame.
     struct Lighting
     {
-        Deki::Vector3 sun;   // towards the sun, in the world
-        Deki::Vector3 moon;  // towards the moon
+        Deki::Vector3 sun;             // towards the sun, in the world
+        Deki::Vector3 moon;            // towards the moon
+        float moonShare = kMoonShare;  // the moon's light for its phase, a share of the sun's
         float starAngle = 0.0f;
         float latitude = 0.7f;  // radians
         float north = 0.0f;
@@ -93,14 +130,18 @@ private:
     /// The sun, the moon and the knobs: a Time of Day's, else the scene's
     /// directional Light as the sun.
     Lighting Look() const;
-    /// Sets up the Mesh beside it to draw the sky as `drawn` asks.
-    void SetUpMesh(SkyQuality drawn);
+    /// Sets up the Mesh beside it to draw the sky as `drawn` asks, with
+    /// clouds when `cloudy`; its shader reads `key` (the sun or the moon) or,
+    /// at High, the moon.
+    void SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& lighting, const Deki::Vector3& key);
+    /// Points the materials at the textures `drawn` reads.
+    void SetUpMaterials(SkyQuality drawn, bool cloudy);
     /// Works out the tables, and builds the mesh again when the sky or the eye
     /// moved enough to see.
     void Prepare(const Deki::Vector3& eye, float radius, float pixelsAtOne);
     /// Builds the mesh round `eye` (the object's own space), `radius` away.
     void Build(const Deki::Vector3& eye, float radius, float pixelsAtOne, const Lighting& lighting,
-               const Daylight& light, SkyQuality drawn);
+               const Daylight& light, const Deki::Vector3& key, SkyQuality drawn);
     /// The tables a High sky's shader reads, made once.
     bool MakeAirTextures();
     /// Where the stars are on the celestial sphere and how bright, made once.
@@ -118,6 +159,8 @@ private:
     Deki::Buffer<uint8_t> m_AirPixels;  // the transmittance table, then the multiple scattering table
     Deki3D::Texture3D m_Transmittance;
     Deki3D::Texture3D m_Multiple;
+    CloudLayer m_Clouds;
+    Deki3D::Texture3D m_CloudTexture;
 
     struct Star
     {
@@ -131,7 +174,17 @@ private:
     Deki::Vector3 m_BuiltEye;
     float m_BuiltRadius = 0.0f;
     float m_BuiltPixels = 0.0f;
+    // The haze's colours, from the sky at the horizon away from and towards
+    // the key light, and the way to it, as last worked out.
+    Deki::Vector3 m_HazeAway = Deki::Vector3(0.7f, 0.8f, 0.9f);
+    Deki::Vector3 m_HazeToward = Deki::Vector3(0.9f, 0.85f, 0.8f);
+    Deki::Vector3 m_HazeKey = Deki::Vector3(0.0f, 1.0f, 0.0f);
+
     Deki::Vector3 m_BuiltSun;
+    Deki::Vector3 m_BuiltMoon;
+    Deki::Vector3 m_BuiltKey;
+    float m_BuiltMoonShare = -1.0f;
+    uint32_t m_BuiltAtMs = 0;
     float m_BuiltNight = -1.0f;
     float m_BuiltStarAngle = 0.0f;
     float m_BuiltSunSize = -1.0f;

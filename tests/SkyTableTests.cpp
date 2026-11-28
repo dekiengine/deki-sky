@@ -18,6 +18,16 @@ using DekiSky::GridPlace;
 using DekiSky::kDegrees;
 using DekiSky::SkyTable;
 
+/// A moment with the sun `sunCos` up towards +X and a full moon opposite.
+SkyTable::Moment Moment(float sunCos, float exposure = DekiSky::kSkyExposure)
+{
+    SkyTable::Moment moment;
+    moment.sun = Deki::Vector3(std::sqrt(1.0f - sunCos * sunCos), sunCos, 0.0f);
+    moment.moon = moment.sun * -1.0f;
+    moment.exposure = exposure;
+    return moment;
+}
+
 TEST(SkyGrid, APlaceAndItsDirectionGoBothWays)
 {
     const Deki::Vector3 sun = Deki::Vector3(0.3f, 0.4f, -0.8f).Normalized();
@@ -67,29 +77,29 @@ TEST(SkyTable, ANewSkyIsWorkedOutBehindAndShownWhenDone)
     SkyTable table;
     ASSERT_TRUE(table.Resize(9, 9));
     EXPECT_FALSE(table.HasFront());
-    table.Aim({ 0.8f, DekiSky::kSkyExposure });
+    table.Aim(Moment(0.8f));
     EXPECT_TRUE(table.Work(DekiSky::EarthAtmosphere(), 8, 0));
     ASSERT_TRUE(table.HasFront());
-    const uint32_t noonZenith = table.At(0, 8);
+    const uint32_t noonZenith = table.At(4, 8);
 
     // An evening sky, a few rows at a time: the noon one stays in front.
-    table.Aim({ 0.05f, DekiSky::kSkyExposure });
+    table.Aim(Moment(0.05f));
     EXPECT_TRUE(table.Busy());
     EXPECT_FALSE(table.Work(DekiSky::EarthAtmosphere(), 8, 4));
-    EXPECT_EQ(table.At(0, 8), noonZenith);
+    EXPECT_EQ(table.At(4, 8), noonZenith);
     EXPECT_TRUE(table.Work(DekiSky::EarthAtmosphere(), 8, 5));
     EXPECT_FALSE(table.Busy());
-    EXPECT_NE(table.At(0, 8), noonZenith);
-    EXPECT_NEAR(table.Front().sunCos, 0.05f, 1e-6f);
+    EXPECT_NE(table.At(4, 8), noonZenith);
+    EXPECT_NEAR(table.Front().sun.y, 0.05f, 1e-6f);
 }
 
 TEST(SkyTable, AimingAtTheSameSkyAgainWorksNothingOut)
 {
     SkyTable table;
     ASSERT_TRUE(table.Resize(5, 5));
-    table.Aim({ 0.5f, DekiSky::kSkyExposure });
+    table.Aim(Moment(0.5f));
     table.Work(DekiSky::EarthAtmosphere(), 8, 0);
-    table.Aim({ 0.5f + 0.0001f, DekiSky::kSkyExposure * 1.001f });
+    table.Aim(Moment(0.5f + 0.00001f, DekiSky::kSkyExposure * 1.001f));
     EXPECT_FALSE(table.Busy());
 }
 
@@ -97,14 +107,30 @@ TEST(SkyTable, ReadsBetweenEntriesLandBetweenThem)
 {
     SkyTable table;
     ASSERT_TRUE(table.Resize(5, 5));
-    table.Aim({ 0.5f, DekiSky::kSkyExposure });
+    table.Aim(Moment(0.5f));
     table.Work(DekiSky::EarthAtmosphere(), 8, 0);
-    const float a = static_cast<float>(table.At(1, 3) & 0xFF) / 255.0f;
-    const float b = static_cast<float>(table.At(2, 3) & 0xFF) / 255.0f;
-    EXPECT_NEAR(table.Sample(0.25f, 0.75f).x, a, 1e-5f);
-    EXPECT_NEAR(table.Sample(0.375f, 0.75f).x, 0.5f * (a + b), 1e-5f);
-    // The far side one way is the far side the other.
-    EXPECT_NEAR(table.Sample(-0.375f, 0.75f).x, table.Sample(0.375f, 0.75f).x, 1e-6f);
+    // Column 3 of 5 is across 0.5, column 4 across 1.
+    const float a = static_cast<float>(table.At(3, 3) & 0xFF) / 255.0f;
+    const float b = static_cast<float>(table.At(4, 3) & 0xFF) / 255.0f;
+    EXPECT_NEAR(table.Sample(0.5f, 0.75f).x, a, 1e-5f);
+    EXPECT_NEAR(table.Sample(0.75f, 0.75f).x, 0.5f * (a + b), 1e-5f);
+    // With both lights in the sun's plane the sky is the same either side.
+    EXPECT_NEAR(table.Sample(-0.75f, 0.75f).x, table.Sample(0.75f, 0.75f).x, 2.0f / 255.0f);
+}
+
+TEST(SkyTable, AMoonOffTheSunsPlaneLightsOneSideMore)
+{
+    SkyTable table;
+    ASSERT_TRUE(table.Resize(9, 9));
+    // Night: the sun far down, the moon 30 degrees up towards +Z (across
+    // 0.71, up 0.79).
+    SkyTable::Moment moment = Moment(-0.8f, 300.0f);
+    moment.moon = Deki::Vector3(0.0f, 0.5f, 0.866f);
+    table.Aim(moment);
+    table.Work(DekiSky::EarthAtmosphere(), 8, 0);
+    const float towardMoon = DekiSky::Luminance(table.Sample(0.71f, 0.79f));
+    const float awayFromMoon = DekiSky::Luminance(table.Sample(-0.71f, 0.79f));
+    EXPECT_GT(towardMoon, awayFromMoon * 1.2f);
 }
 
 }  // namespace

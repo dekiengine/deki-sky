@@ -35,6 +35,9 @@ struct DaylightSettings
     float ambientStrength = 0.5f;
     /// How far the eye adjusts in the dark: at most this many times brighter.
     float nightBrightness = 60.0f;
+    /// How bright the moon is for its phase, 1 when full (SunPath.h's
+    /// MoonBrightness).
+    float moonBrightness = 1.0f;
 };
 
 /// A moment of the day.
@@ -61,9 +64,10 @@ DEKI_SKY_API Daylight DaylightAt(const Atmosphere& air, const Deki::Vector3& sun
                                  const DaylightSettings& settings);
 
 /// The light reaching the eye from `view` with the sun towards `sun` and the
-/// moon towards `moon`, the moon's light kMoonShare of the sun's.
+/// moon towards `moon`, the moon's light `moonShare` of the sun's
+/// (kMoonShare for a full moon).
 DEKI_SKY_API Deki::Vector3 SkyRadiance(const Atmosphere& air, const Deki::Vector3& view, const Deki::Vector3& sun,
-                                       const Deki::Vector3& moon, int steps);
+                                       const Deki::Vector3& moon, float moonShare, int steps);
 
 /// `radiance` as it shows on the screen, 0 to 1 a channel: times `exposure`,
 /// its brightness tone mapped (1 - e^-x) keeping its hue, and in sRGB.

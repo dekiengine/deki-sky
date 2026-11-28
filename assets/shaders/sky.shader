@@ -14,8 +14,12 @@
 //                star, which comes in its own colour.
 //   f.albedo     red and green: how bright the sky is drawn, log2 of it from
 //                -8 to 24 in 16 bits; blue: how much the stars show
+//   uParams      towards the moon, as long as its light is a share of a full
+//                moon's (0 at new moon)
+//   uColor       the wind and the clouds, as sky-clouds.shader reads them
 //   uTexture1    the transmittance table, 64 x 32
 //   uTexture2    the multiple scattering table, 32 x 32, 8 times brighter
+//   uTexture3    the cloud layer, as sky-clouds.shader reads it
 //
 // Lengths are in kilometres; the sun gives 1 outside the air.
 
@@ -33,6 +37,9 @@ static const float kNoTwilight = -0.31;  // Daylight.h
 static const float kMultipleScale = 8.0;
 static const float kPi = 3.14159265;
 static const int kSteps = 24;
+static const float kTileMetres = 10000.0;  // CloudLayer::kTileMetres
+static const float kHeightMetres = 1500.0; // CloudLayer::kHeightMetres
+static const float kFastestWind = 50.0;    // SkyComponent.cpp
 
 // A place 0 to 1 in a table of `size` entries, from its first entry to its
 // last, as the texel it is in.
@@ -81,8 +88,8 @@ float MiePhase(float c)
 }
 
 // The light reaching the eye from `view`, the sun towards `sun` and the moon
-// opposite it, the moon's light `moonShare` of the sun's.
-float3 Sky(float3 view, float3 sun, float moonShare)
+// towards `moon`, the moon's light `moonShare` of the sun's.
+float3 Sky(float3 view, float3 sun, float3 moon, float moonShare)
 {
     const float r0 = kGround + kViewHeight;
     // To the ground, or to the top of the air.
@@ -91,13 +98,13 @@ float3 Sky(float3 view, float3 sun, float moonShare)
     const float length = ground ? -r0 * view.y - sqrt(lean + kGround * kGround)
                                 : -r0 * view.y + sqrt(max(lean + kTop * kTop, 0.0));
     const float sunShare = sun.y > kNoTwilight ? 1.0 : 0.0;
-    const float moonShown = -sun.y > kNoTwilight ? moonShare : 0.0;
+    const float moonShown = moon.y > kNoTwilight ? moonShare : 0.0;
     const float c = dot(view, sun);
-    // The moon is opposite: the same phases with the angle turned round.
+    const float m = dot(view, moon);
     const float sunPhaseR = RayleighPhase(c) * sunShare;
     const float sunPhaseM = MiePhase(c) * sunShare;
-    const float moonPhaseR = RayleighPhase(-c) * moonShown;
-    const float moonPhaseM = MiePhase(-c) * moonShown;
+    const float moonPhaseR = RayleighPhase(m) * moonShown;
+    const float moonPhaseM = MiePhase(m) * moonShown;
 
     float3 through = float3(1.0, 1.0, 1.0);
     float3 light = float3(0.0, 0.0, 0.0);
@@ -123,6 +130,7 @@ float3 Sky(float3 view, float3 sun, float moonShare)
         const float3 scatter = scatterR + scatterM;
 
         const float cosSun = dot(up, sun);
+        const float cosMoon = dot(up, moon);
         float3 source = float3(0.0, 0.0, 0.0);
         if (sunShare > 0.0)
         {
@@ -131,8 +139,8 @@ float3 Sky(float3 view, float3 sun, float moonShare)
         }
         if (moonShown > 0.0)
         {
-            source += (scatterR * moonPhaseR + scatterM * moonPhaseM) * Transmittance(r, -cosSun) +
-                      scatter * Multiple(height, -cosSun) * moonShown;
+            source += (scatterR * moonPhaseR + scatterM * moonPhaseM) * Transmittance(r, cosMoon) +
+                      scatter * Multiple(height, cosMoon) * moonShown;
         }
         const float3 stepThrough = exp(-extinction * step);
         light += through * (source - source * stepThrough) / extinction;
@@ -142,10 +150,12 @@ float3 Sky(float3 view, float3 sun, float moonShare)
     {
         // The ground the line of sight ends on, lit through the air.
         const float3 p = float3(0.0, r0, 0.0) + view * length;
-        const float cosSun = dot(normalize(p), sun);
+        const float3 up = normalize(p);
+        const float cosSun = dot(up, sun);
+        const float cosMoon = dot(up, moon);
         const float lit = max(cosSun, 0.0) * sunShare;
-        const float moonLit = max(-cosSun, 0.0) * moonShown;
-        light += through * (Transmittance(kGround, cosSun) * lit + Transmittance(kGround, -cosSun) * moonLit) *
+        const float moonLit = max(cosMoon, 0.0) * moonShown;
+        light += through * (Transmittance(kGround, cosSun) * lit + Transmittance(kGround, cosMoon) * moonLit) *
                  (kGroundAlbedo / kPi);
     }
     return light;
@@ -160,33 +170,68 @@ float3 Srgb(float3 c)
 }
 
 // Daylight.cpp's ToDisplay: the brightness tone mapped keeping the hue,
-// light past full brightness going towards white, then sRGB.
+// the brightest channel eased under 1 past a knee as the colour leans to
+// white, then sRGB.
+static const float kKnee = 0.8;
+
 float3 ToDisplay(float3 light)
 {
     const float brightness = max(dot(light, float3(0.2126, 0.7152, 0.0722)), 1e-9);
     float3 mapped = light * ((1.0 - exp(-brightness)) / brightness);
     const float peak = max(mapped.x, max(mapped.y, mapped.z));
-    if (peak > 1.0)
+    if (peak > kKnee)
     {
-        const float white = (peak - 1.0) / peak;
-        mapped = mapped * ((1.0 - white) / peak) + white;
+        const float over = peak - kKnee;
+        const float eased = kKnee + (1.0 - kKnee) * (1.0 - exp(-over / (1.0 - kKnee)));
+        const float white = 0.75 * over / (over + (1.0 - kKnee));
+        mapped = mapped * ((1.0 - white) * eased / peak) + white * eased;
     }
     return Srgb(mapped);
 }
 
+// The clouds seen along `view`, as sky-clouds.shader works them out.
+float4 CloudsAt(float3 view, float3 key)
+{
+    if (uColor.a < 0.5 || view.y <= 0.0)
+    {
+        return float4(0.0, 0.0, 0.0, 0.0);
+    }
+    const float2 drift = (uColor.rg * 2.0 - 1.0) * (uColor.b * kFastestWind / kTileMetres) * uTime;
+    const float2 at = view.xz / (view.y + 0.1) * (kHeightMetres / kTileMetres) - drift;
+    float4 cloud = uTexture3.Sample(uTexture3Sampler, at);
+    cloud.a *= saturate(view.y * 5.0);
+    float near = saturate(dot(view, key));
+    near *= near;
+    near *= near;
+    near *= near;
+    near *= near;
+    cloud.rgb *= 1.0 + near * (1.0 - cloud.a) * 2.0;
+    return cloud;
+}
+
 float4 Shade(Fragment f)
 {
+    const float3 view = normalize(f.normal);
+    const float moonLight = length(uParams);
+    const float3 moon = moonLight > 0.0 ? uParams / moonLight : float3(0.0, -1.0, 0.0);
     if (f.uv.y > 4.0)
     {
-        return float4(f.albedo.rgb, 1.0);
+        // A disk or a star: in its own colour, behind the clouds. The Sky
+        // does not say where the sun is on these corners, so the clouds'
+        // glow is left out here.
+        const float4 over = CloudsAt(view, float3(0.0, -1.0, 0.0));
+        return float4(lerp(f.albedo.rgb, min(over.rgb, 1.0), over.a), 1.0);
     }
-    const float3 view = normalize(f.normal);
     const float3 sun = float3(cos(f.uv.y) * sin(f.uv.x), sin(f.uv.y), -cos(f.uv.y) * cos(f.uv.x));
     const float stop = (round(f.albedo.r * 255.0) * 256.0 + round(f.albedo.g * 255.0)) / 65535.0;
     const float exposure = exp2(stop * 32.0 - 8.0);
     // By day the moon's light is lost in the sun's (Daylight.cpp).
-    const float moonShare = sun.y < 0.1 ? kMoonShare : 0.0;
-    float3 shown = ToDisplay(Sky(view, sun, moonShare) * exposure);
+    const float moonShare = sun.y < 0.1 ? kMoonShare * moonLight : 0.0;
+    float3 shown = ToDisplay(Sky(view, sun, moon, moonShare) * exposure);
+    // The clouds, glowing round the sun, or the moon once the sun is down
+    // (SkyComponent.cpp's key light).
+    const float4 cloud = CloudsAt(view, sun.y < -0.2 && moonLight > 0.0 ? moon : sun);
+    shown = lerp(shown, min(cloud.rgb, 1.0), cloud.a);
     // Half a step of noise, so the slow gradients of a dark sky show no bands.
     const float noise = frac(sin(dot(f.pixel, float2(12.9898, 78.233))) * 43758.5453);
     shown += (noise - 0.5) / 255.0;

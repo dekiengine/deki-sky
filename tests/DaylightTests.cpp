@@ -96,8 +96,8 @@ TEST(Daylight, TheStarsComeOutOnlyAtNight)
 TEST(Daylight, TheSkyShowsOnTheScreenAsAClearBlueByDay)
 {
     const Deki::Vector3 sun = Up(60.0f);
-    const Deki::Vector3 zenith =
-        DekiSky::SkyRadiance(DekiSky::EarthAtmosphere(), Deki::Vector3(0.0f, 1.0f, 0.0f), sun, sun * -1.0f, 24);
+    const Deki::Vector3 zenith = DekiSky::SkyRadiance(DekiSky::EarthAtmosphere(), Deki::Vector3(0.0f, 1.0f, 0.0f), sun,
+                                                      sun * -1.0f, DekiSky::kMoonShare, 24);
     const Deki::Vector3 shown = DekiSky::ToDisplay(zenith, DekiSky::kSkyExposure);
     EXPECT_GT(shown.z, shown.y);
     EXPECT_GT(shown.y, shown.x);
@@ -108,12 +108,29 @@ TEST(Daylight, TheSkyShowsOnTheScreenAsAClearBlueByDay)
     EXPECT_EQ(DekiSky::ToDisplay(Deki::Vector3(0.0f, 0.0f, 0.0f), 10.0f).x, 0.0f);
 }
 
+TEST(Daylight, ADimMoonGivesLessLightAndTheEyeAdjustsMore)
+{
+    DaylightSettings full;
+    DaylightSettings thin;
+    thin.moonBrightness = 0.05f;
+    DaylightSettings none;
+    none.moonBrightness = 0.0f;
+    const Daylight a = At(-30.0f, full);
+    const Daylight b = At(-30.0f, thin);
+    const Daylight c = At(-30.0f, none);
+    EXPECT_LT(Luminance(b.moon), Luminance(a.moon) * 0.5f);
+    EXPECT_EQ(Luminance(c.moon), 0.0f);
+    EXPECT_GT(b.adaptation, a.adaptation);
+    // With no moon the eye adjusts as far as it can.
+    EXPECT_FLOAT_EQ(c.adaptation, none.nightBrightness);
+}
+
 TEST(Daylight, TheNightSkyIsDarkButNotBlack)
 {
     const Daylight night = At(-30.0f);
     const Deki::Vector3 sun = Up(-30.0f);
-    const Deki::Vector3 zenith =
-        DekiSky::SkyRadiance(DekiSky::EarthAtmosphere(), Deki::Vector3(0.0f, 1.0f, 0.0f), sun, sun * -1.0f, 24);
+    const Deki::Vector3 zenith = DekiSky::SkyRadiance(DekiSky::EarthAtmosphere(), Deki::Vector3(0.0f, 1.0f, 0.0f), sun,
+                                                      sun * -1.0f, DekiSky::kMoonShare, 24);
     const Deki::Vector3 shown = DekiSky::ToDisplay(zenith, night.exposure);
     EXPECT_GT(shown.z, 0.05f);
     EXPECT_LT(shown.z, 0.5f);

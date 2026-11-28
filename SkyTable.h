@@ -2,7 +2,11 @@
 
 // The sky's colours on a grid (SkyGrid.h), as they show on the screen: what
 // the dome's corners are coloured with, what a Medium sky reads a pixel at a
-// time, and what the stars and the sun's disk are laid over.
+// time, and what the stars, the disks and the clouds are laid over.
+//
+// The grid turns with the key light (the sun, or the moon at night), which
+// is towards +X in the table's own frame; the other light can be anywhere,
+// so the table covers the whole way round, across -1 to 1.
 //
 // Working it out takes a line of sight through the air for every entry, too
 // much for one frame on a small CPU, so it is worked out a few rows at a time
@@ -24,15 +28,18 @@ namespace DekiSky
 class DEKI_SKY_API SkyTable
 {
 public:
-    /// What a table shows: how high the sun is (its cosine to up; the moon is
-    /// opposite it) and how bright the sky is drawn.
+    /// What a table shows: towards the sun and the moon in the table's frame
+    /// (the key light towards +X), how much light the moon gives (kMoonShare
+    /// for a full moon), and how bright the sky is drawn.
     struct Moment
     {
-        float sunCos = 1.0f;
+        Deki::Vector3 sun = Deki::Vector3(0.0f, 1.0f, 0.0f);
+        Deki::Vector3 moon = Deki::Vector3(0.0f, -1.0f, 0.0f);
+        float moonShare = kMoonShare;
         float exposure = kSkyExposure;
     };
 
-    /// Makes room for `width` columns (across 0 to 1) by `height` rows (up 0
+    /// Makes room for `width` columns (across -1 to 1) by `height` rows (up 0
     /// to 1), each entry RGBA. False when there is not enough memory.
     bool Resize(int width, int height);
     int Width() const { return m_Width; }
@@ -54,11 +61,11 @@ public:
     const uint8_t* Pixels() const { return m_Pixels[m_FrontIndex].Data(); }
     /// An entry of the sky in front, as 0xAABBGGRR.
     uint32_t At(int column, int row) const;
-    /// The sky in front at (|across|, up), between entries, 0 to 1 a channel.
+    /// The sky in front at (across, up), between entries, 0 to 1 a channel.
     Deki::Vector3 Sample(float across, float up) const;
 
-    /// Whether `a` and `b` look the same: the sun within 0.05 degrees, the
-    /// brightness within half a percent.
+    /// Whether `a` and `b` look the same: the lights within 0.05 degrees,
+    /// the moon's light and the brightness within half a percent.
     static bool Alike(const Moment& a, const Moment& b);
 
 private:

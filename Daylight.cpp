@@ -54,7 +54,8 @@ Daylight DaylightAt(const Atmosphere& air, const Deki::Vector3& sun, const Deki:
     const float beamHigh = Luminance(Beam(air, kHighSun));
     const float skyHigh = Luminance(air.SkyIrradiance(kHighSun));
     const float groundHigh = GroundLight(air, kHighSun);
-    const float ground = GroundLight(air, sun.y) + kMoonShare * GroundLight(air, moon.y);
+    const float moonShare = kMoonShare * settings.moonBrightness;
+    const float ground = GroundLight(air, sun.y) + moonShare * GroundLight(air, moon.y);
 
     Daylight out;
     // The eye makes up part of the light lost, not all of it, so a sunset
@@ -64,8 +65,8 @@ Daylight DaylightAt(const Atmosphere& air, const Deki::Vector3& sun, const Deki:
                               std::max(settings.nightBrightness, 1.0f));
     const float seen = out.adaptation;
     out.sun = ForLights(Beam(air, sun.y) * (seen / beamHigh)) * settings.sunStrength;
-    out.moon = ForLights(Beam(air, moon.y) * kMoonTint * (kMoonShare * seen / beamHigh)) * settings.sunStrength;
-    out.ambient = ForLights((air.SkyIrradiance(sun.y) + air.SkyIrradiance(moon.y) * kMoonShare) * (seen / skyHigh)) *
+    out.moon = ForLights(Beam(air, moon.y) * kMoonTint * (moonShare * seen / beamHigh)) * settings.sunStrength;
+    out.ambient = ForLights((air.SkyIrradiance(sun.y) + air.SkyIrradiance(moon.y) * moonShare) * (seen / skyHigh)) *
                   settings.ambientStrength;
     out.exposure = kSkyExposure * seen;
     out.night = 1.0f - Smooth(std::sin(-14.0f * 3.14159265f / 180.0f), std::sin(-4.0f * 3.14159265f / 180.0f), sun.y);
@@ -73,7 +74,7 @@ Daylight DaylightAt(const Atmosphere& air, const Deki::Vector3& sun, const Deki:
 }
 
 Deki::Vector3 SkyRadiance(const Atmosphere& air, const Deki::Vector3& view, const Deki::Vector3& sun,
-                          const Deki::Vector3& moon, int steps)
+                          const Deki::Vector3& moon, float moonShare, int steps)
 {
     Deki::Vector3 radiance;
     if (sun.y > kNoTwilight)
@@ -81,9 +82,9 @@ Deki::Vector3 SkyRadiance(const Atmosphere& air, const Deki::Vector3& view, cons
         radiance += air.Radiance(view, sun, steps);
     }
     // By day the moon's light is lost in the sun's.
-    if (moon.y > kNoTwilight && sun.y < 0.1f)
+    if (moon.y > kNoTwilight && sun.y < 0.1f && moonShare > 0.0f)
     {
-        radiance += air.Radiance(view, moon, steps) * kMoonShare;
+        radiance += air.Radiance(view, moon, steps) * moonShare;
     }
     return radiance;
 }
@@ -101,10 +102,16 @@ Deki::Vector3 ToDisplay(const Deki::Vector3& radiance, float exposure)
     }
     Deki::Vector3 mapped = light * ((1.0f - std::exp(-brightness)) / brightness);
     const float peak = std::max({ mapped.x, mapped.y, mapped.z });
-    if (peak > 1.0f)
+    // A soft knee: past kKnee the brightest channel is eased under 1 and
+    // the colour leans to white with it, as an eye or a film sees a bright
+    // sky, without a hard edge where a channel would clip.
+    constexpr float kKnee = 0.8f;
+    if (peak > kKnee)
     {
-        const float white = (peak - 1.0f) / peak;
-        mapped = mapped * ((1.0f - white) / peak) + Deki::Vector3(white, white, white);
+        const float over = peak - kKnee;
+        const float eased = kKnee + (1.0f - kKnee) * (1.0f - std::exp(-over / (1.0f - kKnee)));
+        const float white = 0.75f * over / (over + (1.0f - kKnee));
+        mapped = mapped * ((1.0f - white) * eased / peak) + Deki::Vector3(white, white, white) * eased;
     }
     return Deki::Vector3(Srgb(mapped.x), Srgb(mapped.y), Srgb(mapped.z));
 }

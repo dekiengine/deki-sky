@@ -38,10 +38,18 @@ with the High shader when it draws at High.
 | Ambient Light | The ambient Light that is the sky's light. Empty takes the scene's first. |
 | Sun Strength, Ambient Strength | The two lights' intensity with the sun high. |
 | Night Brightness | How far the eye adjusts in the dark: at most this many times brighter. 1 keeps the night as dark as it is. |
+| Moon | Full: always full, opposite the sun. Real: its phases over 29.5 days. |
+| Moon Age | With Real: the moon's age today at noon, in days since new moon (14.8 full). It grows with the clock. |
 
 The sun's light gets weaker and warmer as it sinks, and the ambient light
 takes the sky's colour. After sunset the same Light becomes the moon, so
-shadows carry on at night. The moon is full, opposite the sun.
+shadows carry on at night.
+
+With a Real moon it rises about 50 minutes later each day, a little above
+or below the sun's path, and gives light by its phase: a half moon about a
+tenth of a full one (the phase law). Around new moon the nights are dark and
+the stars bright. Its disk shows its phase as the sun lights it, with a faint
+earthshine on the dark part.
 
 Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
 
@@ -51,15 +59,35 @@ Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
 |---|---|
 | Quality | Mobile, Medium, High or Auto (below). |
 | Sun Size, Moon Size | The disks, times their real size. |
-| Stars | How many stars come out at night. |
-| High Shader | The shader High draws with: `shaders/sky.shader` from this package, or your own copy. |
+| Stars | How many stars come out at night. They turn with the night and twinkle, more near the horizon. |
+| Haze Distance | How far away, in metres, things are half hidden by the air. 0 for none. |
+| Clouds | How much of the sky the clouds cover, 0 to 1. 0 draws none and costs nothing. |
+| Cloud Speed, Wind Direction | How fast and which way the wind moves them. |
+| High Shader, Cloud Shader | The shaders it draws with: `shaders/sky.shader` (High) and `shaders/sky-clouds.shader` (Mobile and Medium with clouds), or your own copies. |
+
+### Haze
+
+Far meshes fade into the sky's colour at the horizon: blue by day, warmer
+towards a low sun, dark at night, so mountains melt into the sky behind them.
+The Sky gives deki-3d the haze; the GPU works it out at each corner of a mesh
+and lays it over each pixel with one blend, custom shaders included.
+
+### Clouds
+
+One layer of heaped clouds, 1.5 km up, drifting with the wind. Their shape
+is made once; the CPU lights them, a few rows a frame, as the sun or the moon
+moves: each texel is shaded by the cloud between it and the light, so a low
+sun lights them orange and pink from below and they go dark after sunset. A
+pixel only reads the lit image once and lays it over the sky; thin cloud near
+the sun or the moon glows. They pass in front of the sun, the moon and the
+stars.
 
 ### Quality
 
 | Quality | How | Cost |
 |---|---|---|
 | Mobile | The sky's colour at the corners of a dome, worked out on the CPU. The GPU only blends corner colours. | Made for a one-core GPU. On the Anbernic RG40XX H (Mali-G31, 640x480) it adds about 0.1 million GPU cycles a frame, about 0.15 ms; the terrain scene stays at 60 fps. |
-| Medium | A 32 x 32 table of the sky, worked out on the CPU, read once a pixel. | The same on the RG40XX H: within its measuring noise of Mobile. |
+| Medium | A 64 x 32 table of the sky, worked out on the CPU, read once a pixel. | The same on the RG40XX H: within its measuring noise of Mobile. |
 | High | The light through the air worked out for every pixel on the GPU, from two small tables. | A desktop GPU's work. On the RG40XX H it adds about 39 million cycles a frame, 60 ms: 18 fps. |
 
 **Auto** takes the platform's `DEKI_SKY_QUALITY` define when it has one
@@ -93,4 +121,5 @@ keeps hiding pixels it does not need.
 
 ## Tests
 
-`tests/` holds the sun's path, the air, the day's light and the sky's tables.
+`tests/` holds the sun's and the moon's paths, the air, the day's light, the
+sky's tables and the clouds.
