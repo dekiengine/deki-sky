@@ -74,7 +74,7 @@ constexpr float kStops = 32.0f;
 // their own colour.
 constexpr float kOwnColour = 10.0f;
 // The fastest wind the clouds' shader is told of, in metres a second.
-constexpr float kFastestWind = 50.0f;
+constexpr float kFastestWind = 100.0f;
 
 uint32_t Pack(const Deki::Vector3& c, uint8_t alpha = 255)
 {

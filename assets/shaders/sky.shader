@@ -40,9 +40,9 @@ static const float kPi = 3.14159265;
 static const int kSteps = 24;
 static const float kTileMetres = 10000.0;  // CloudLayer::kTileMetres
 static const float kHeightMetres = 1500.0; // CloudLayer::kHeightMetres
-static const float kFastestWind = 50.0;    // SkyComponent.cpp
+static const float kFastestWind = 100.0;   // SkyComponent.cpp
 static const float kBillowRepeats = 4.0;   // sky-clouds.shader
-static const float kWear = 0.7;            // sky-clouds.shader
+static const float kWear = 0.8;            // sky-clouds.shader
 
 // A place 0 to 1 in a table of `size` entries, from its first entry to its
 // last, as the texel it is in.
@@ -204,9 +204,10 @@ float4 CloudsAt(float3 view, float3 key)
     float4 cloud = uTexture3.Sample(uTexture3Sampler, at - wind * uTime);
     const float4 billow = uTexture4.Sample(uTexture4Sampler, (at - wind * (uTime * 0.8)) * kBillowRepeats);
     const float wear = kWear * (1.0 - billow.a);
-    float cover = saturate((cloud.a - wear) / (1.0 - wear) * 2.0);
+    float cover = saturate((cloud.a - wear) / (1.0 - wear));
     cover = cover * cover * (3.0 - 2.0 * cover);
     cover *= saturate(view.y * 5.0);
+    cloud.rgb *= 0.9 + 0.2 * billow.a;
     float near = saturate(dot(view, key));
     near *= near;
     near *= near;

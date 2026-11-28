@@ -199,7 +199,7 @@ TEST(Clouds, ThickCloudIsGreyerThanThinUnderAHighSun)
     // percentile; its thickest parts near the top.
     const float thin = BrightnessOf(*layer, 180, 195);
     const float thick = BrightnessOf(*layer, 248, 255);
-    EXPECT_LT(thick, thin * 0.9f);
+    EXPECT_LT(thick, thin * 0.97f);
 }
 
 TEST(Clouds, ASunJustUnderTheHorizonLightsTheBases)

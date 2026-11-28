@@ -8,7 +8,7 @@
     "How far away, in metres, things are half hidden by the air, fading into the sky's colour at the horizon, bluer by day, warmer towards a low sun, darker at night. 0 for none. Drawn on the GPU.": "물체가 대기에 절반 가려지는 거리(미터)입니다. 먼 물체는 지평선 하늘의 색으로 녹아듭니다. 낮에는 푸르고, 낮은 해 쪽은 따뜻하고, 밤에는 어둡습니다. 0이면 없습니다. GPU에서 그립니다.",
     "Clouds": "구름",
     "How much of the sky the clouds cover: 0 a clear sky, 1 overcast. They are lit by the sun and the moon, orange and pink at sunset, and pass in front of them. 0 draws no clouds and costs nothing.": "구름이 하늘을 덮는 정도입니다. 0은 맑은 하늘, 1은 흐린 하늘입니다. 구름은 해와 달에 비추어지고, 해 질 녘에는 주황색과 분홍색이 되며, 해와 달 앞을 지나갑니다. 0이면 구름을 그리지 않고 비용도 들지 않습니다.",
-    "How fast the wind moves the clouds, in metres a second.": "바람이 구름을 움직이는 속도입니다. 초당 미터입니다.",
+    "How fast the wind moves the clouds, in metres a second. Real clouds drift at 5 to 15; faster shows the motion better in a game.": "바람이 구름을 움직이는 속도입니다. 초당 미터. 실제 구름은 5~15로 흘러갑니다. 게임에서는 더 빨라야 움직임이 잘 보입니다.",
     "Which way the wind blows the clouds, in degrees round the vertical axis: 0 towards -Z, 90 towards +X.": "바람이 구름을 미는 방향입니다. 수직축을 도는 각도(도)이며, 0은 -Z 쪽, 90은 +X 쪽입니다.",
     "Shaders": "셰이더",
     "The shader the High sky draws with: this package's sky.shader, or one of your own made from it.": "High 하늘을 그리는 셰이더입니다. 이 패키지의 sky.shader, 또는 그것을 바탕으로 만든 자신의 셰이더입니다.",

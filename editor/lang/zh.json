@@ -8,7 +8,7 @@
     "How far away, in metres, things are half hidden by the air, fading into the sky's colour at the horizon, bluer by day, warmer towards a low sun, darker at night. 0 for none. Drawn on the GPU.": "物体在多远（米）处被大气遮住一半，远处的物体融入地平线处天空的颜色：白天偏蓝，朝低空太阳的方向偏暖，夜里偏暗。0 为无。在 GPU 上绘制。",
     "Clouds": "云",
     "How much of the sky the clouds cover: 0 a clear sky, 1 overcast. They are lit by the sun and the moon, orange and pink at sunset, and pass in front of them. 0 draws no clouds and costs nothing.": "云覆盖天空的比例：0 为晴空，1 为阴天。云被太阳和月亮照亮，日落时呈橙色和粉色，并从日月前方飘过。0 不绘制云，也没有开销。",
-    "How fast the wind moves the clouds, in metres a second.": "风吹动云的速度，单位为米每秒。",
+    "How fast the wind moves the clouds, in metres a second. Real clouds drift at 5 to 15; faster shows the motion better in a game.": "风推动云的速度，单位为米每秒。真实的云以 5 到 15 漂移；在游戏里快一些更能看出移动。",
     "Which way the wind blows the clouds, in degrees round the vertical axis: 0 towards -Z, 90 towards +X.": "风吹云的方向，绕竖直轴的角度（度）：0 朝 -Z，90 朝 +X。",
     "Shaders": "着色器",
     "The shader the High sky draws with: this package's sky.shader, or one of your own made from it.": "High 天空所用的着色器：本包的 sky.shader，或基于它自制的着色器。",

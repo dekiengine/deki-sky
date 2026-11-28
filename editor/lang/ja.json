@@ -8,7 +8,7 @@
     "How far away, in metres, things are half hidden by the air, fading into the sky's colour at the horizon, bluer by day, warmer towards a low sun, darker at night. 0 for none. Drawn on the GPU.": "どれだけ離れると物が大気に半分隠れるか、メートルで。遠くの物は地平線の空の色に溶け込みます。昼は青く、低い太陽の方は暖かく、夜は暗く。0 でなし。GPU で描きます。",
     "Clouds": "雲",
     "How much of the sky the clouds cover: 0 a clear sky, 1 overcast. They are lit by the sun and the moon, orange and pink at sunset, and pass in front of them. 0 draws no clouds and costs nothing.": "雲が空を覆う割合です。0 は快晴、1 は曇天。雲は太陽と月に照らされ、夕焼けではオレンジやピンクになり、太陽や月の前を横切ります。0 なら雲を描かず、コストもかかりません。",
-    "How fast the wind moves the clouds, in metres a second.": "風が雲を動かす速さです。メートル毎秒。",
+    "How fast the wind moves the clouds, in metres a second. Real clouds drift at 5 to 15; faster shows the motion better in a game.": "風が雲を動かす速さです。メートル毎秒。実際の雲は 5〜15 で流れます。ゲームでは速めのほうが動きがよく見えます。",
     "Which way the wind blows the clouds, in degrees round the vertical axis: 0 towards -Z, 90 towards +X.": "風が雲を運ぶ向きです。鉛直軸まわりの角度 (度)。0 で -Z へ、90 で +X へ。",
     "Shaders": "シェーダー",
     "The shader the High sky draws with: this package's sky.shader, or one of your own made from it.": "High の空を描くシェーダーです。このパッケージの sky.shader、またはそれを元に作った自分のもの。",

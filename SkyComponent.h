@@ -78,10 +78,11 @@ public:
     float clouds = 0.35f;
 
     DEKI_GROUP("Clouds")
-    DEKI_TOOLTIP("How fast the wind moves the clouds, in metres a second.")
-    DEKI_RANGE(0, 50)
+    DEKI_TOOLTIP("How fast the wind moves the clouds, in metres a second. Real clouds drift at 5 to 15; faster shows "
+                 "the motion better in a game.")
+    DEKI_RANGE(0, 100)
     DEKI_EXPORT
-    float cloudSpeed = 8.0f;
+    float cloudSpeed = 30.0f;
 
     DEKI_GROUP("Clouds")
     DEKI_TOOLTIP("Which way the wind blows the clouds, in degrees round the vertical axis: 0 towards -Z, 90 towards "

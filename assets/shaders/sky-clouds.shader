@@ -12,7 +12,7 @@
 //   uParams      towards the sun or, at night, the moon: thin cloud near it
 //                glows
 //   uColor       red and green: which way the wind blows (x and z, 0 to 1
-//                for -1 to 1); blue: how fast, 1 for 50 m/s; alpha: clouds
+//                for -1 to 1); blue: how fast, 1 for 100 m/s; alpha: clouds
 //   uTexture3    the cloud layer: colour (rgb), cover (a), repeating every
 //                10 km of sky
 //   uTexture4    the billows that wear the clouds' edges, grey (a), repeating
@@ -20,9 +20,9 @@
 
 static const float kTileMetres = 10000.0;  // CloudLayer::kTileMetres
 static const float kHeightMetres = 1500.0; // CloudLayer::kHeightMetres
-static const float kFastestWind = 50.0;    // SkyComponent.cpp
+static const float kFastestWind = 100.0;   // SkyComponent.cpp
 static const float kBillowRepeats = 4.0;   // billows across one repeat of the clouds
-static const float kWear = 0.7;            // how far the billows wear the edges
+static const float kWear = 0.8;            // how far the billows wear the edges
 
 // The clouds seen along `view`: their colour (rgb) and how much they cover
 // (a), with `key` the sun or the moon.
@@ -42,10 +42,12 @@ float4 CloudsAt(float3 view, float3 key)
     // wear change as the clouds go.
     const float4 billow = uTexture4.Sample(uTexture4Sampler, (at - wind * (uTime * 0.8)) * kBillowRepeats);
     const float wear = kWear * (1.0 - billow.a);
-    float cover = saturate((cloud.a - wear) / (1.0 - wear) * 2.0);
+    float cover = saturate((cloud.a - wear) / (1.0 - wear));
     cover = cover * cover * (3.0 - 2.0 * cover);
     // Thinning into the haze towards the horizon.
     cover *= saturate(view.y * 5.0);
+    // The billows carry on inside, a little brighter on each puff.
+    cloud.rgb *= 0.9 + 0.2 * billow.a;
     // Thin cloud near the sun or the moon glows with the light it lets
     // through forwards.
     float near = saturate(dot(view, key));

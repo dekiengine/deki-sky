@@ -79,6 +79,12 @@ void ToBytes(const float* values, size_t count, uint8_t* out, size_t stride)
     }
 }
 
+// How much the soft noise gathers the round billows into clumps.
+constexpr float kNoiseShare = 0.9f;
+// The least depth a beam crosses to light a cloud, in texels.
+constexpr float kEdgeDepth = 2.0f;
+// How much brighter a lobe of cloud is than the creases round it.
+constexpr float kLobe = 0.25f;
 // The thickness over which cloud goes from none to whole: soft edges, which
 // the billows wear away in the shaders.
 constexpr float kSoftEdge = 48.0f;
@@ -184,10 +190,10 @@ bool CloudLayer::Make()
             }
             const float wu = u + warpX * 0.5f;
             const float wv = v + warpY * 0.5f;
-            const float billows = 0.55f * TilingBillows(wu * 12.0f, wv * 12.0f, 12, 201u) +
-                                  0.3f * TilingBillows(u * 24.0f, v * 24.0f, 24, 202u) +
-                                  0.15f * TilingBillows(u * 48.0f, v * 48.0f, 48, 203u);
-            heights[static_cast<size_t>(y * kSide + x)] = sum + 0.55f * billows;
+            const float billows = 0.5f * TilingBillows(wu * 8.0f, wv * 8.0f, 8, 201u) +
+                                  0.3f * TilingBillows(wu * 16.0f, wv * 16.0f, 16, 202u) +
+                                  0.2f * TilingBillows(u * 32.0f, v * 32.0f, 32, 203u);
+            heights[static_cast<size_t>(y * kSide + x)] = billows * (1.0f + kNoiseShare * sum);
         }
     }
     if (!m_Shape.Allocate(kTexels, Deki::Memory::External))
@@ -375,18 +381,30 @@ void CloudLayer::BuildRow(int row)
         }
         // What comes straight through, and what gets through by scattering
         // many times: even thick cloud lets some light by, greyer.
-        const float straight = std::exp(-crossed * kDensity);
-        const float scattered = 1.0f / (1.0f + 0.15f * DepthOf(thickness) * kDensity);
+        const float straight = std::exp(-std::max(crossed, kEdgeDepth) * kDensity);
+        // A thin edge is lit as the body is: it only lets more of the sky
+        // through, which the cover does.
+        const int body = std::max(thickness, static_cast<int>(m_From + kSoftEdge));
+        const float scattered = 1.0f / (1.0f + 0.15f * DepthOf(body) * kDensity);
         // What scatters down through a cloud came in through its top, which
         // a low light only grazes. Lit from below, thicker cloud gives back
         // more.
         const float beamShare = (0.45f * straight + 0.55f * scattered * overhead) * (1.0f - fromBelow) +
                                 (0.55f + 0.4f * (1.0f - scattered)) * fromBelow;
         const float skyShare = 0.3f + 0.7f * scattered;
+        // Each lobe of a heap catches a little more light than the creases
+        // round it: how far this texel stands over the ones round it.
+        constexpr int kAround = 3;
+        const int around = ShapeAt(x - kAround, row) + ShapeAt(x + kAround, row) + ShapeAt(x, row - kAround) +
+                           ShapeAt(x, row + kAround) + ShapeAt(x - 2, row - 2) + ShapeAt(x + 2, row - 2) +
+                           ShapeAt(x - 2, row + 2) + ShapeAt(x + 2, row + 2);
+        const float bulge = std::min(
+            std::max((static_cast<float>(thickness) - static_cast<float>(around) / 8.0f) / 16.0f, -1.0f), 1.0f);
+        const float lobe = 1.0f + kLobe * bulge;
 
         // The colour for these shares, blended from the four nearest shades.
-        const float fc = beamShare * static_cast<float>(kShadeColumns - 1);
-        const float fr = skyShare * static_cast<float>(kShadeRows - 1);
+        const float fc = std::min(beamShare * lobe, 1.0f) * static_cast<float>(kShadeColumns - 1);
+        const float fr = std::min(skyShare * lobe, 1.0f) * static_cast<float>(kShadeRows - 1);
         const int c0 = std::min(static_cast<int>(fc), kShadeColumns - 2);
         const int r0 = std::min(static_cast<int>(fr), kShadeRows - 2);
         const float tc = fc - static_cast<float>(c0);
