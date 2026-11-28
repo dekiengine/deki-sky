@@ -108,7 +108,7 @@ constexpr Look kLooks[] = {
     { 0.4f, 0.0f, 1.0f, 0.0f, 1.3f, 0.55f, 0.15f },  // Cirrus
 };
 
-const Look& LookOf(CloudStyle style)
+const Look& StyleLook(CloudStyle style)
 {
     return kLooks[std::min(static_cast<int>(style), 3)];
 }
@@ -296,7 +296,13 @@ bool CloudLayer::Make()
 
 float CloudLayer::CoverOf(CloudStyle style, float cover)
 {
-    return cover > 0.0f ? std::min(cover + LookOf(style).moreCover, 1.0f) : 0.0f;
+    return cover > 0.0f ? std::min(cover + StyleLook(style).moreCover, 1.0f) : 0.0f;
+}
+
+Deki::Vector3 CloudLayer::LookOf(CloudStyle style)
+{
+    const Look& look = StyleLook(style);
+    return Deki::Vector3(1.0f / look.size, look.wisps, look.deck);
 }
 
 void CloudLayer::LightTexels(const Light& light, uint8_t* out)
@@ -324,7 +330,7 @@ void CloudLayer::LightTexels(const Light& light, uint8_t* out)
     const Deki::Vector3 ground = (light.beam * std::max(light.toward.y, 0.0f) + light.sky) * kGroundAlbedo;
     // The side turned to the key light is lit by its beam and, once the
     // sun is down, by the bright twilight glow under it.
-    const Look& look = LookOf(light.style);
+    const Look& look = StyleLook(light.style);
     const float cover = CoverOf(light.style, light.cover);
     put(0, encode(light.beam * kBeamBrightness + light.glow * kGlowBrightness), look.absorb / 8.0f);
     put(1, encode((light.sky + ground) * kSkyBrightness), look.wear);

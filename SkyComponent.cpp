@@ -335,7 +335,7 @@ SkyComponent::Lighting SkyComponent::Look() const
     return lighting;
 }
 
-void SkyComponent::SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& lighting, const Deki::Vector3& key)
+void SkyComponent::SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& lighting)
 {
     Deki3D::MeshComponent* mesh = GetOwner() ? GetOwner()->GetComponent<Deki3D::MeshComponent>() : nullptr;
     if (!mesh)
@@ -355,8 +355,9 @@ void SkyComponent::SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& ligh
         mesh->shader.loadAttempted = false;
     }
     // uParams: at High the moon, as long as its light is a share of a full
-    // moon's; else the key light.
-    const Deki::Vector3 params = drawn == SkyQuality::High ? lighting.moon * (lighting.moonShare / kMoonShare) : key;
+    // moon's; else the clouds' look, so clear sky reads no light texel.
+    const Deki::Vector3 params =
+        drawn == SkyQuality::High ? lighting.moon * (lighting.moonShare / kMoonShare) : CloudLayer::LookOf(cloudStyle);
     if (mesh->shaderParams != params)
     {
         mesh->shaderParams = params;
@@ -549,7 +550,7 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
             DEKI_LOG_INFO("Sky: drawing at %s%s", kNames[static_cast<int>(drawn)], cloudy ? ", with clouds" : "");
         }
     }
-    SetUpMesh(drawn, cloudy, lighting, key);
+    SetUpMesh(drawn, cloudy, lighting);
 
     // The tables and the clouds: the first of each at once, later ones a few
     // rows a frame, all within one budget.

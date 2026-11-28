@@ -139,9 +139,9 @@ private:
     /// directional Light as the sun.
     Lighting Look() const;
     /// Sets up the Mesh beside it to draw the sky as `drawn` asks, with
-    /// clouds when `cloudy`; its shader reads `key` (the sun or the moon) or,
-    /// at High, the moon.
-    void SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& lighting, const Deki::Vector3& key);
+    /// clouds when `cloudy`; its shader reads the clouds' look or, at High,
+    /// the moon.
+    void SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& lighting);
     /// Points the materials at the textures `drawn` reads.
     void SetUpMaterials(SkyQuality drawn, bool cloudy);
     /// Works out the tables, and builds the mesh again when the sky or the eye

@@ -107,6 +107,9 @@ public:
     /// How much of the sky `style` covers with the Sky's `cover`: some
     /// styles close it more. The shaders take it in uColor's alpha.
     static float CoverOf(CloudStyle style, float cover);
+    /// The look of `style` as the Mobile and Medium shader takes it in
+    /// uParams: how much finer the map is read, how wispy, how closed a deck.
+    static Deki::Vector3 LookOf(CloudStyle style);
 
 private:
     Deki::Buffer<uint8_t> m_Pixels;

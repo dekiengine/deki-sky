@@ -8,7 +8,9 @@
 //   f.normal     which way the pixel looks, in the world
 //   f.albedo     the sky's colour: Mobile's from the dome's corners,
 //                Medium's from its table; the disks' and stars' their own
-//   uParams      towards the sun or, at night, the moon
+//   uParams      the clouds' look: how much finer the map is read, how
+//                wispy they are, how closed a deck (CloudLayer::LookOf); read
+//                here so clear sky reads no light texel
 //   uColor       red and green: which way the wind blows (x and z, 0 to 1
 //                for -1 to 1); blue: how fast, 1 for 100 m/s; alpha: how
 //                much of the sky the clouds cover, 0 for none
@@ -21,8 +23,11 @@ static const float kDomeScale = 0.28;     // CloudLayer::kDomeScale
 static const float kCloudMetres = 1500.0; // CloudLayer::kHeightMetres
 static const float kLightRange = 16.0;    // CloudLayer::kLightRange
 static const float kFastestWind = 100.0;  // SkyComponent.cpp
+// The wind's speed in uColor's blue, as the map moves overhead.
+static const float kWindToMap = kFastestWind / kCloudMetres * kDomeScale / (1.0 + kDomeLift);
 static const float kLightReach = 0.03;    // how far towards the light the map is read again
 static const float kSilver = 0.6;         // how strongly cloud scatters light onwards (the silver lining)
+static const float kSilverFit = 1.55 * kSilver - 0.55 * kSilver * kSilver * kSilver;  // Schlick's k for it
 static const float kPowder = 0.6;         // how dark the edges turned to the light are
 static const float kDetail = 6.0;         // how much finer the map is read to wear the edges
 
@@ -60,8 +65,9 @@ float4 CloudLight(float texel)
     return uTexture4.Sample(uTexture4Sampler, float2((texel + 0.5) / 4.0, 0.5));
 }
 
-// The clouds seen along `view`: their light, as the sky is drawn before tone
-// mapping (rgb), and how much they cover (a). The map is laid on the dome by
+// The clouds seen along `view`, `look` how large (x: how much finer the map
+// is read), how wispy (y) and how closed a deck (z): their light, as the sky
+// is drawn before tone mapping (rgb), and how much they cover (a). The map is laid on the dome by
 // direction (CloudLayer.h) and drifts with the wind; a finer read of it
 // wears the edges. The style (the fourth light texel and the others'
 // alpha) says which shape, how large, how closed and how dark. Each pixel is lit
@@ -72,31 +78,25 @@ float4 CloudLight(float texel)
 // and the edges turned to it darker (the powder effect). Looking away from
 // the light the eye sees the side it lights, so the light goes less deep.
 // The sky and the ground light the rest, a little less where it is thick.
-float4 CloudsAt(float3 view)
+float4 CloudsAt(float3 view, float3 look)
 {
-    // How far apart neighbouring pixels read the map, worked out before any
-    // branch: the reads after one pick their detail from it.
-    const float2 flat = view.xz / (max(view.y, 0.0) + kDomeLift) * kDomeScale;
-    const float2 flatX = ddx(flat);
-    const float2 flatY = ddy(flat);
-    if (uColor.a <= 0.0 || view.y <= 0.0)
+    if (uColor.a <= 0.0)
     {
         return float4(0.0, 0.0, 0.0, 0.0);
     }
-    const float4 style = CloudLight(3.0);
-    const float from = 1.0 - uColor.a;
-    const float span = max(uColor.a, 0.02);
-    const float wisps = style.r;
-    const float deck = style.g;
+    // Clear sky is most of the sky: until a pixel is known to have cloud it
+    // does as little as it can. Where the map is read: the dome's place for
+    // this direction, larger clouds read coarser, moved on by the wind.
     const float2 blows = uColor.rg * 2.0 - 1.0;
-    const float2 wind = blows * (uColor.b * kFastestWind / kCloudMetres * kDomeScale / (1.0 + kDomeLift));
-    // Larger clouds: the map read coarser.
-    const float larger = 0.5 / style.a;
-    const float2 still = flat * larger;
-    const float2 stillX = flatX * larger;
-    const float2 stillY = flatY * larger;
-    const float2 here = still - wind * uTime;
-    const float4 map = uTexture3.SampleGrad(uTexture3Sampler, here, stillX, stillY);
+    const float2 still = view.xz * (kDomeScale * look.x / (max(view.y, 0.0) + kDomeLift));
+    const float2 here = still - blows * (uColor.b * uTime * kWindToMap);
+    // How far apart neighbouring pixels read it, before any branch: the
+    // reads after one take their detail from these.
+    const float2 hereX = ddx(here);
+    const float2 hereY = ddy(here);
+    const float4 map = uTexture3.SampleGrad(uTexture3Sampler, here, hereX, hereY);
+    const float wisps = look.y;
+    const float deck = look.z;
     float shape = map.r;
     if (wisps > 0.0)
     {
@@ -104,16 +104,19 @@ float4 CloudsAt(float3 view)
         const float2 along = normalize(blows + float2(1e-4, 0.0));
         const float2 side = float2(-along.y, along.x);
         const float2 streaked = float2(dot(here, along), dot(here, side));
-        const float wisp = uTexture3.SampleGrad(uTexture3Sampler, streaked, float2(dot(stillX, along), dot(stillX, side)),
-                                                float2(dot(stillY, along), dot(stillY, side))).a;
+        const float wisp = uTexture3.SampleGrad(uTexture3Sampler, streaked, float2(dot(hereX, along), dot(hereX, side)),
+                                                float2(dot(hereY, along), dot(hereY, side))).a;
         shape = lerp(shape, wisp, wisps);
     }
-    float density = saturate((shape - from) / span);
-    // Clear sky, unless a deck closes it: nothing more to do.
-    if (density <= 0.0 && deck <= 0.0)
+    const float from = 1.0 - uColor.a;
+    // Clear sky, unless a deck closes it, or under the horizon: no more.
+    if ((shape <= from && deck <= 0.0) || view.y <= 0.0)
     {
         return float4(0.0, 0.0, 0.0, 0.0);
     }
+    const float span = max(uColor.a, 0.02);
+    float density = saturate((shape - from) / span);
+    const float2 wind = blows * (uColor.b * kWindToMap);
     const float4 beamTexel = CloudLight(0.0);
     const float4 skyTexel = CloudLight(1.0);
     const float wearMost = skyTexel.a;
@@ -121,15 +124,15 @@ float4 CloudsAt(float3 view)
     {
         // The finer read drifts a little slower, so the edges it wears change.
         const float fine = uTexture3.SampleGrad(uTexture3Sampler, (still - wind * (uTime * 0.85)) * kDetail + 0.37,
-                                                stillX * kDetail, stillY * kDetail).r;
+                                                hereX * kDetail, hereY * kDetail).r;
         const float wear = wearMost * (1.0 - fine);
         density = saturate((density - wear) / (1.0 - wear));
     }
-    const float3 key = normalize(uParams);
+    const float3 key = normalize(CloudLight(2.0).rgb * 2.0 - 1.0);
     // Towards the key light's place on the dome.
     const float2 way = key.xz / max(key.y + kDomeLift, 0.05) - view.xz / (view.y + kDomeLift);
     const float2 reach = way * (kLightReach / max(length(way), 1e-4));
-    const float ahead = uTexture3.SampleGrad(uTexture3Sampler, here + reach, stillX, stillY).g;
+    const float ahead = uTexture3.SampleGrad(uTexture3Sampler, here + reach, hereX, hereY).g;
     // A low light crosses more of the cloud on its way: only the edges
     // and sides turned to it catch it, the rest stays grey.
     const float slant = 1.0 / sqrt(max(key.y, 0.1));
@@ -139,11 +142,14 @@ float4 CloudsAt(float3 view)
     // it lights; overhead it sees the bases, whichever way.
     const float front = 0.3 + 0.7 * saturate(view.y * 2.5);
     const float seen = depth * (front + (1.0 - front) * saturate(cosAngle * 0.5 + 0.5));
-    const float through = max(exp(-seen), 0.3 * exp(-seen * 0.25));
+    // One exp for both: e^-seen is the quarter's fourth power.
+    const float quarter = exp(-seen * 0.25);
+    const float through = max(quarter * quarter * quarter * quarter, 0.3 * quarter);
     const float powder = 1.0 - exp(-2.0 * (depth + 0.3));
     const float lit = through * (1.0 - kPowder * 0.5 * (1.0 - cosAngle) * (1.0 - powder));
-    const float phase =
-        0.5 + 0.5 * (1.0 - kSilver * kSilver) / pow(1.0 + kSilver * kSilver - 2.0 * kSilver * cosAngle, 1.5);
+    // Schlick's fit of Henyey-Greenstein, without its pow.
+    const float onwards = 1.0 - kSilverFit * cosAngle;
+    const float phase = 0.5 + 0.5 * (1.0 - kSilverFit * kSilverFit) / (onwards * onwards);
     const float thick = saturate((map.b - from) / span);
     // Thick cloud gets less of the sky's light; a closed deck more so.
     const float shade = 1.0 - (0.2 + 0.3 * deck) * thick;
@@ -151,14 +157,14 @@ float4 CloudsAt(float3 view)
                          skyTexel.rgb * skyTexel.rgb * (kLightRange * shade);
     // Thin cloud lets the sky through, a deck closes over it, and it thins
     // into the haze towards the horizon.
-    return float4(light, (1.0 - exp(-(density + deck) * style.b * 8.0)) * saturate(view.y * 6.0));
+    return float4(light, (1.0 - exp(-(density + deck) * CloudLight(3.0).b * 8.0)) * saturate(view.y * 6.0));
 }
 
 float4 Shade(Fragment f)
 {
     // Already unit length: the mesh use divides by its length.
     const float3 view = f.normal;
-    const float4 cloud = CloudsAt(view);
+    const float4 cloud = CloudsAt(view, uParams);
     if (cloud.a <= 0.0)
     {
         return float4(f.albedo.rgb, 1.0);
