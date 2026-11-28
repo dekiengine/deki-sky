@@ -1,5 +1,5 @@
 // The rain of the Rain component (deki-sky): thin streaks falling through a
-// box that repeats round the eye. The mesh is made once (RainComponent.cpp);
+// box that repeats round the eye. The mesh is made once (Falling.cpp);
 // every drop is moved here.
 //
 // What the Rain gives it:
@@ -16,7 +16,7 @@
 // The mesh's object should not turn or scale: the drops are placed in the
 // world and moved back by its position only.
 
-static const float kFastestWind = 40.0;     // RainComponent.cpp
+static const float kFastestWind = 40.0;     // Falling.h
 static const float kStreakSeconds = 0.035;  // how long a streak is, in its fall: what the eye blurs
 static const float kDropWidth = 0.006;      // metres across, near
 static const float kPixelAngle = 0.0025;    // and at least this much of the view across, so it never vanishes
@@ -56,5 +56,8 @@ float4 Shade(Fragment f)
     // Drops catch the light all round, a little brighter than the air: dark
     // under a storm, bright in its lightning.
     const float3 sky = lerp(uAmbientGround, uAmbient, 0.7);
-    return float4(saturate(sky * 0.85 + 0.12), 1.0);
+    // Faint at its ends and edges, as a falling drop blurs.
+    const float along = sin(f.uv.y * 3.14159265);
+    const float across = 1.0 - abs(f.uv.x * 2.0 - 1.0);
+    return float4(saturate(sky * 0.85 + 0.12), along * saturate(across * 2.0));
 }

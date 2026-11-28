@@ -25,6 +25,12 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
   seconds, its light and shadows with it: a clear day into a thunderstorm.
 - **Storm** cloud style, a dark, low thundercloud deck, and **Lightning**:
   flashes that light the clouds and, through the Time of Day, the scene.
+- **Snow** cloud style and **Snow**: round, soft flakes drifting down round
+  the camera, as hard as the Sky's Snow says, changing with the weather.
+- **Wet ground and lying snow**: the Sky gives deki-3d how wet the ground is
+  and how much snow lies on it, wetting and drying, settling and melting
+  over time; lit meshes take it. The Time of Day's ground light brightens
+  under snow.
 - **Rain**: streaks falling round the camera, as hard as the Sky's Rain
   says (it changes with the weather), slanted by its wind and lit by the
   scene's ambient light. A deki-3d overlay moved on the GPU

@@ -342,20 +342,23 @@ void SkyComponent::ChangeWeather()
     const float cover = std::min(std::max(clouds, 0.0f), 1.0f);
     const float often = std::min(std::max(lightning, 0.0f), 1.0f);
     const float pours = std::min(std::max(rain, 0.0f), 1.0f);
+    const float flurries = std::min(std::max(snow, 0.0f), 1.0f);
     // In the editor outside Play, an edit shows at once.
     const bool gradual = weatherChange > 0.0f && Deki::Engine::IsRuntimeMode();
     if (!m_HasWeather || !gradual)
     {
-        m_Shown = Weather{ CloudLayer::StyleLook(cloudStyle), cover, often, pours };
+        m_Shown = Weather{ CloudLayer::StyleLook(cloudStyle), cover, often, pours, flurries };
         m_From = m_Shown;
         m_ToStyle = cloudStyle;
         m_ToCover = cover;
         m_ToLightning = often;
         m_ToRain = pours;
+        m_ToSnow = flurries;
         m_HasWeather = true;
         return;
     }
-    if (cloudStyle != m_ToStyle || cover != m_ToCover || often != m_ToLightning || pours != m_ToRain)
+    if (cloudStyle != m_ToStyle || cover != m_ToCover || often != m_ToLightning || pours != m_ToRain ||
+        flurries != m_ToSnow)
     {
         // From wherever it has got to.
         m_From = m_Shown;
@@ -363,6 +366,7 @@ void SkyComponent::ChangeWeather()
         m_ToCover = cover;
         m_ToLightning = often;
         m_ToRain = pours;
+        m_ToSnow = flurries;
         m_WeatherStart = now;
     }
     const float t = static_cast<float>(std::min(std::max((now - m_WeatherStart) / weatherChange, 0.0), 1.0));
@@ -372,6 +376,7 @@ void SkyComponent::ChangeWeather()
     m_Shown.cover = m_From.cover * (1.0f - eased) + m_ToCover * eased;
     m_Shown.lightning = m_From.lightning * (1.0f - eased) + m_ToLightning * eased;
     m_Shown.rain = m_From.rain * (1.0f - eased) + m_ToRain * eased;
+    m_Shown.snow = m_From.snow * (1.0f - eased) + m_ToSnow * eased;
     if (t < 1.0f)
     {
         Deki::Time::NoteTimeDrivenFrame();
@@ -392,6 +397,63 @@ float SkyComponent::ShownCover() const
 float SkyComponent::ShownLightning() const
 {
     return m_HasWeather ? m_Shown.lightning : std::min(std::max(lightning, 0.0f), 1.0f);
+}
+
+float SkyComponent::ShownSnow() const
+{
+    return m_HasWeather ? m_Shown.snow : std::min(std::max(snow, 0.0f), 1.0f);
+}
+
+void SkyComponent::WeatherGround()
+{
+    // Soaked by a moderate rain, covered by a moderate snow.
+    const float wetTo = std::min(ShownRain() * 2.0f, 1.0f);
+    const float snowTo = std::min(ShownSnow() * 1.5f, 1.0f);
+    const double now = static_cast<double>(Deki::Time::GetTimeUs()) / 1e6;
+    // In the editor outside Play, and at the start, as the weather says now.
+    if (!Deki::Engine::IsRuntimeMode() || m_GroundAt < 0.0)
+    {
+        m_GroundWet = wetTo;
+        m_GroundSnow = snowTo;
+        m_GroundAt = now;
+        return;
+    }
+    const float seconds = static_cast<float>(std::min(std::max(now - m_GroundAt, 0.0), 1.0));
+    m_GroundAt = now;
+    // Seconds to get most of the way: rain wets fast and the ground dries
+    // slowly; snow settles in about a minute and melts slower still.
+    constexpr float kWetting = 15.0f;
+    constexpr float kDrying = 90.0f;
+    constexpr float kSettling = 40.0f;
+    constexpr float kMelting = 150.0f;
+    const auto towards = [seconds](float& value, float to, float up, float down)
+    {
+        const float rate = to > value ? 1.0f / up : 1.0f / down;
+        value += (to - value) * std::min(seconds * rate * 3.0f, 1.0f);
+        if (std::fabs(to - value) < 0.002f)
+        {
+            value = to;
+        }
+    };
+    const float wetBefore = m_GroundWet;
+    const float snowBefore = m_GroundSnow;
+    towards(m_GroundWet, wetTo, kWetting, kDrying);
+    towards(m_GroundSnow, snowTo, kSettling, kMelting);
+    if (m_GroundWet != wetBefore || m_GroundSnow != snowBefore)
+    {
+        Deki::Time::NoteTimeDrivenFrame();
+    }
+}
+
+bool SkyComponent::ProvideWeather(Deki3D::Weather3D& out) const
+{
+    if (m_GroundWet <= 0.0f && m_GroundSnow <= 0.0f)
+    {
+        return false;
+    }
+    out.wet = m_GroundWet;
+    out.snow = m_GroundSnow;
+    return true;
 }
 
 float SkyComponent::ShownRain() const
@@ -705,6 +767,7 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
     }
     // Clouds are drawn by a shader: High's own, or the clouds' shader.
     ChangeWeather();
+    WeatherGround();
     const bool cloudy = ShownCover() > 0.0f && OnGpu(GetOwner()) &&
                         (drawn == SkyQuality::High || cloudShader.Get() != nullptr) && m_Clouds.Make();
     if (drawn != m_BuiltQuality)

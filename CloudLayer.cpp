@@ -101,6 +101,7 @@ constexpr CloudLayer::Look kLooks[] = {
     { 2.0f, 0.2f, 0.0f, 0.6f, 3.0f, 1.25f, 0.5f, 0.18f, 1.0f },   // Overcast
     { 0.4f, 0.0f, 1.0f, 0.0f, 1.3f, 0.55f, 0.15f, 0.18f, 1.0f },  // Cirrus
     { 5.0f, 0.0f, 0.0f, 1.0f, 3.0f, 1.4f, 0.7f, 0.05f, 0.25f },   // Storm
+    { 2.0f, 0.0f, 0.0f, 1.0f, 3.0f, 1.3f, 0.55f, 0.4f, 1.9f },    // Snow
 };
 
 }  // namespace
@@ -286,7 +287,7 @@ bool CloudLayer::Make()
 
 CloudLayer::Look CloudLayer::StyleLook(CloudStyle style)
 {
-    return kLooks[std::min(static_cast<int>(style), static_cast<int>(CloudStyle::Storm))];
+    return kLooks[std::min(static_cast<int>(style), static_cast<int>(CloudStyle::Snow))];
 }
 
 CloudLayer::Look CloudLayer::Mix(const Look& from, const Look& to, float t)

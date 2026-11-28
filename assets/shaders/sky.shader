@@ -305,15 +305,10 @@ float4 CloudsAt(float3 view, float3 look)
         density = saturate((density - wear) / (1.0 - wear));
     }
     const float3 key = normalize(CloudLight(2.0).rgb * 2.0 - 1.0);
-    // Towards the key light's place on the dome. Under a deck that is
-    // all but closed, all cloud that way: no read.
-    float ahead = 1.0;
-    if (deck < 0.95)
-    {
-        const float2 way = key.xz / max(key.y + kDomeLift, 0.05) - view.xz / (view.y + kDomeLift);
-        const float2 reach = way * (kLightReach / max(length(way), 1e-4));
-        ahead = uTexture3.SampleGrad(uTexture3Sampler, here + reach, hereX, hereY).g;
-    }
+    // Towards the key light's place on the dome.
+    const float2 way = key.xz / max(key.y + kDomeLift, 0.05) - view.xz / (view.y + kDomeLift);
+    const float2 reach = way * (kLightReach / max(length(way), 1e-4));
+    const float ahead = uTexture3.SampleGrad(uTexture3Sampler, here + reach, hereX, hereY).g;
     // A low light crosses more of the cloud on its way: only the edges
     // and sides turned to it catch it, the rest stays grey.
     const float slant = 1.0 / sqrt(max(key.y, 0.1));

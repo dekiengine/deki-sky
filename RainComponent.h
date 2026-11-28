@@ -80,14 +80,6 @@ public:
     bool IsOverlay() const override { return true; }
 
 private:
-    /// Makes the drops' mesh for `count` drops: four corners each, at a
-    /// place in the unit box and with the share of the heaviest rain from
-    /// which it falls.
-    bool Build(int count);
-    /// Points the Mesh beside it at the shader and gives it the rain's
-    /// numbers: uParams how hard, how wide the box, how fast; uColor the wind.
-    void SetUpMesh(float heaviness);
-
     Deki3D::Mesh3D m_Mesh;
     Deki3D::Submesh3D m_Part;
     Deki3D::Material3D m_Material;

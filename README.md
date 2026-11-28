@@ -71,13 +71,14 @@ Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
 | Stars | How many stars come out at night. They turn with the night and twinkle, more near the horizon. |
 | Haze Distance | How far away, in metres, things are half hidden by the air. 0 for none. |
 | Clouds | How much of the sky the clouds cover, 0 to 1. 0 draws none and costs nothing. |
-| Cloud Style | Cumulus, Broken, Overcast, Cirrus or Storm. |
+| Cloud Style | Cumulus, Broken, Overcast, Cirrus, Storm or Snow. |
 | Cloud Speed, Wind Direction | How fast and which way the wind moves them and their shadows. |
 | Cloud Change | How fast they form, grow and break up as they drift. 0 keeps their shapes. |
 | Cloud Shadows, Cloud Shadow Size | Soft shadows the clouds cast on the ground, and about how wide one is, in metres. |
 | Lightning | How often lightning flashes in the clouds, lighting them and the scene. |
 | Rain | How hard it rains where the scene has a Rain (below). |
-| Weather Change | Seconds the sky takes to turn to a new Cloud Style, Clouds, Lightning or Rain while the game runs. |
+| Snow | How hard it snows where the scene has a Snow (below). |
+| Weather Change | Seconds the sky takes to turn to a new Cloud Style, Clouds, Lightning, Rain or Snow while the game runs. |
 | High Shader, Cloud Shader | The shaders it draws with: `shaders/sky.shader` (High) and `shaders/sky-clouds.shader` (Mobile and Medium with clouds), or your own copies. |
 
 ### Haze
@@ -115,7 +116,7 @@ of the sun, the moon and the stars.
 
 ### Weather
 
-Set Cloud Style, Clouds, Lightning and Rain from a script and the sky turns to
+Set Cloud Style, Clouds, Lightning, Rain and Snow from a script and the sky turns to
 the new weather over Weather Change seconds: a clear day clouds over, darkens
 and breaks into a thunderstorm, and clears again. The clouds' look, their
 light, their shadows and the Time of Day's light all blend together. In the
@@ -150,6 +151,25 @@ at 60 fps. A board drawing in software draws no rain.
 | Fall Speed | Metres a second; real rain falls at about 9. |
 | Slant | How far the Sky's wind blows it sideways. |
 | Opacity | How much of what is behind a drop it hides. |
+
+### Snow
+
+Add an object with a **Mesh** and a **Snow**: flakes drifting down round the
+camera, each its own size, round and soft, swaying as they fall, as hard as
+the Sky's Snow says. Its settings are Rain's (Flakes for Drops); flakes fall
+at about 1 m/s.
+
+### Wet ground and lying snow
+
+While it rains the ground gets wet, in about 15 seconds, and dries over a
+minute and a half once it stops; while it snows, snow settles over about a
+minute and melts slower still. The Sky gives deki-3d how wet the ground is
+and how much snow lies, and every lit mesh on the GPU takes it, the terrain
+included, without knowing about the Sky: wet surfaces are darker with a
+sheen of the sky at a grazing angle, and snow whitens what faces up, the
+flatter the sooner, its edge following the ground's grain. On the RG40XX H
+a storm over wet ground and a snowfall both stay at 60 fps. The Time of Day sees the snow too: the ground throws back more
+light.
 
 ### Cloud shadows
 

@@ -80,8 +80,9 @@ public:
     DEKI_GROUP("Clouds")
     DEKI_TOOLTIP("What kind of clouds: Cumulus, fair-weather heaps with clear sky between; Broken, wider, flatter, "
                  "greyer clumps; Overcast, a closed grey deck, lighter where the sun is behind it; Cirrus, thin high "
-                 "wisps streaked along the wind; Storm, a dark, low thundercloud deck that lets little light through. "
-                 "Clouds sets how much of the sky they cover.")
+                 "wisps streaked along the wind; Storm, a dark, low thundercloud deck that lets little light through; "
+                 "Snow, a soft, pale grey deck, as before and while it snows. Clouds sets how much of the sky they "
+                 "cover.")
     DEKI_EXPORT
     CloudStyle cloudStyle = CloudStyle::Cumulus;
 
@@ -128,9 +129,16 @@ public:
     float rain = 0.0f;
 
     DEKI_GROUP("Clouds")
-    DEKI_TOOLTIP("How many seconds the sky takes to turn to a new Cloud Style, Clouds, Lightning or Rain while the "
-                 "game runs: set them from a script and a clear day clouds over into a storm. 0 changes at once. In "
-                 "the editor outside Play, changes show at once.")
+    DEKI_TOOLTIP("How hard it snows, 0 to 1, where the scene has a Snow: it falls as hard as this says, changes with "
+                 "the weather, and settles white on what faces up. The Snow cloud style suits it.")
+    DEKI_SLIDER(0, 1)
+    DEKI_EXPORT
+    float snow = 0.0f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("How many seconds the sky takes to turn to a new Cloud Style, Clouds, Lightning, Rain or Snow while "
+                 "the game runs: set them from a script and a clear day clouds over into a storm. 0 changes at once. "
+                 "In the editor outside Play, changes show at once.")
     DEKI_RANGE(0, 600)
     DEKI_EXPORT
     float weatherChange = 20.0f;
@@ -174,6 +182,14 @@ public:
     float ShownCover() const;
     float ShownLightning() const;
     float ShownRain() const;
+    float ShownSnow() const;
+    /// How wet the ground is and how much snow lies on it, 0 to 1: they
+    /// follow the rain and the snow, wetting in tens of seconds, drying and
+    /// melting slower.
+    float GroundWet() const { return m_GroundWet; }
+    float GroundSnow() const { return m_GroundSnow; }
+    /// The ground's wetness and snow, for deki-3d's lit meshes.
+    bool ProvideWeather(Deki3D::Weather3D& out) const override;
     /// How much of the sun the clouds shown hold back, on average
     /// (CloudLayer::Shade).
     float CloudShade() const;
@@ -196,6 +212,9 @@ private:
     /// Moves the clouds shown towards the Sky's Cloud Style, Clouds and
     /// Lightning, over Weather Change seconds while the game runs.
     void ChangeWeather();
+    /// Wets and dries the ground, and gathers and melts its snow, by the
+    /// rain and snow shown.
+    void WeatherGround();
 
     /// Makes the shade the clouds cast when they change, and lays it under
     /// the clouds this frame, along `key` (towards the key light); none
@@ -256,6 +275,7 @@ private:
         float cover = 0.0f;
         float lightning = 0.0f;
         float rain = 0.0f;
+        float snow = 0.0f;
     };
     Weather m_Shown;
     Weather m_From;
@@ -263,6 +283,10 @@ private:
     float m_ToCover = -1.0f;
     float m_ToLightning = -1.0f;
     float m_ToRain = -1.0f;
+    float m_ToSnow = -1.0f;
+    float m_GroundWet = 0.0f;
+    float m_GroundSnow = 0.0f;
+    double m_GroundAt = -1.0;
     double m_WeatherStart = 0.0;
     bool m_HasWeather = false;
     Deki3D::CloudShade3D m_Shade;

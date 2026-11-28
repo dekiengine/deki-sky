@@ -146,6 +146,7 @@ private:
         float cloudShade;
         float cloudThrough;
         float flash;
+        float groundSnow;
         bool cloudShadows;
         const void* sun;
         const void* ambient;

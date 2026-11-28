@@ -130,8 +130,8 @@ bool TimeOfDayComponent::Inputs::operator==(const Inputs& o) const
     return hour == o.hour && latitude == o.latitude && north == o.north && sunStrength == o.sunStrength &&
            ambientStrength == o.ambientStrength && nightBrightness == o.nightBrightness && moonAge == o.moonAge &&
            moon == o.moon && dayOfYear == o.dayOfYear && groundColor == o.groundColor && cloudShade == o.cloudShade &&
-           cloudThrough == o.cloudThrough && flash == o.flash && cloudShadows == o.cloudShadows && sun == o.sun &&
-           ambient == o.ambient;
+           cloudThrough == o.cloudThrough && flash == o.flash && groundSnow == o.groundSnow &&
+           cloudShadows == o.cloudShadows && sun == o.sun && ambient == o.ambient;
 }
 
 Deki::Vector3 TimeOfDayComponent::SunDirection() const
@@ -224,10 +224,11 @@ void TimeOfDayComponent::LightScene()
     const bool cloudShadows = sky && sky->cloudShadows;
     // And lightning lights the scene in flashes.
     const float flash = sky ? sky->Flash() : 0.0f;
+    const float groundSnow = sky ? sky->GroundSnow() : 0.0f;
 
-    const Inputs now{ hour,    latitude,     north,     sunStrength, ambientStrength, nightBrightness,
-                      moonAge, moon,         dayOfYear, groundColor, cloudShade,      cloudThrough,
-                      flash,   cloudShadows, sun,       ambient };
+    const Inputs now{ hour,    latitude,   north,        sunStrength, ambientStrength, nightBrightness,
+                      moonAge, moon,       dayOfYear,    groundColor, cloudShade,      cloudThrough,
+                      flash,   groundSnow, cloudShadows, sun,         ambient };
     if (m_HasApplied && now == m_Applied)
     {
         return;
@@ -241,6 +242,9 @@ void TimeOfDayComponent::LightScene()
     settings.cloudShade = cloudShade;
     settings.cloudShadows = cloudShadows;
     settings.cloudThrough = cloudThrough;
+    // Snow on the ground throws back most of the light on it.
+    settings.groundAlbedo =
+        settings.groundAlbedo + (Deki::Vector3(0.75f, 0.77f, 0.8f) - settings.groundAlbedo) * groundSnow;
     const Daylight light = DaylightAt(EarthAtmosphere(), toSun, toMoon, settings);
     if (sun)
     {
