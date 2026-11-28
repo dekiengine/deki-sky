@@ -380,7 +380,8 @@ void SkyComponent::ChangeWeather()
 
 CloudLayer::Look SkyComponent::ShownLook() const
 {
-    return m_HasWeather ? m_Shown.look : CloudLayer::StyleLook(cloudStyle);
+    // Thinned towards a clear sky, so a deck opens rather than vanishing.
+    return CloudLayer::Thinned(m_HasWeather ? m_Shown.look : CloudLayer::StyleLook(cloudStyle), ShownCover());
 }
 
 float SkyComponent::ShownCover() const

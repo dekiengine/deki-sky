@@ -93,6 +93,10 @@ public:
     static Look StyleLook(CloudStyle style);
     /// `from` blended to `to` by `t`, 0 to 1.
     static Look Mix(const Look& from, const Look& to, float t);
+    /// `look` with `cover` of the sky clouded: towards a clear sky a deck
+    /// opens and the style's extra cover goes, so clouds thin out to
+    /// nothing rather than vanish at once.
+    static Look Thinned(const Look& look, float cover);
 
     /// What lights the clouds, in the sky's light: 1 the sun's outside the
     /// air.

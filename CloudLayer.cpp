@@ -306,6 +306,17 @@ CloudLayer::Look CloudLayer::Mix(const Look& from, const Look& to, float t)
     return out;
 }
 
+CloudLayer::Look CloudLayer::Thinned(const Look& look, float cover)
+{
+    constexpr float kFull = 0.25f;  // below this cover they start to thin
+    const float t = std::min(std::max(cover / kFull, 0.0f), 1.0f);
+    const float ramp = t * t * (3.0f - 2.0f * t);
+    Look out = look;
+    out.deck *= ramp;
+    out.moreCover *= ramp;
+    return out;
+}
+
 float CloudLayer::CoverOf(const Look& look, float cover)
 {
     return cover > 0.0f ? std::min(cover + look.moreCover, 1.0f) : 0.0f;

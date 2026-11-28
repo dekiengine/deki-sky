@@ -330,3 +330,25 @@ TEST(CloudLayer, LightningFlashesNowAndThen)
     EXPECT_LE(brightest, 1.0f);
     EXPECT_GT(brightest, 0.5f);
 }
+
+TEST(CloudLayer, CloudsThinOutToAClearSky)
+{
+    using DekiSky::CloudLayer;
+    using DekiSky::CloudStyle;
+    // A storm fading to nothing: its cover and shade fall smoothly to 0,
+    // with no step at the end.
+    const CloudLayer::Look storm = CloudLayer::StyleLook(CloudStyle::Storm);
+    float lastCover = 1.0f;
+    for (int i = 100; i >= 0; --i)
+    {
+        const float cover = i * 0.01f;
+        const CloudLayer::Look look = CloudLayer::Thinned(storm, cover);
+        const float covers = CloudLayer::CoverOf(look, cover);
+        EXPECT_LE(covers, lastCover + 1e-5f);
+        EXPECT_LT(lastCover - covers, 0.06f) << "at cover " << cover;
+        lastCover = covers;
+    }
+    EXPECT_EQ(lastCover, 0.0f);
+    EXPECT_NEAR(CloudLayer::Thinned(storm, 0.01f).deck, 0.0f, 0.01f) << "the deck opens";
+    EXPECT_TRUE(CloudLayer::Thinned(storm, 0.6f) == storm) << "a clouded sky as it was";
+}
