@@ -31,6 +31,9 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
   and how much snow lies on it, wetting and drying, settling and melting
   over time; lit meshes take it. The Time of Day's ground light brightens
   under snow.
+- **Rain and snow hide the horizon**: they thicken the haze (things are
+  half hidden up to six times nearer), the distance fades into the clouds'
+  grey under a closed deck, and a closed deck reaches the horizon.
 - **Rain**: streaks falling round the camera, as hard as the Sky's Rain
   says (it changes with the weather), slanted by its wind and lit by the
   scene's ambient light. A deki-3d overlay moved on the GPU

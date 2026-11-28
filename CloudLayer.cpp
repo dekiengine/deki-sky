@@ -442,6 +442,15 @@ Deki::Vector3 CloudLayer::LookOf(const Look& look)
     return Deki::Vector3(1.0f / look.size, look.wisps, look.deck);
 }
 
+Deki::Vector3 CloudLayer::DeckRadiance(const Light& light)
+{
+    // As the shaders light a deck: the sky's and the ground's light, less
+    // where it is thick (half way here).
+    constexpr float kGroundAlbedo = 0.3f;
+    const Deki::Vector3 ground = (light.beam * std::max(light.toward.y, 0.0f) + light.sky) * kGroundAlbedo;
+    return (light.sky + ground) * (kSkyBrightness * light.look.lit * (1.0f - (0.2f + 0.3f * light.look.deck) * 0.5f));
+}
+
 void CloudLayer::LightTexels(const Light& light, uint8_t* out)
 {
     const auto byte = [](float v)

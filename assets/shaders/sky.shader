@@ -282,7 +282,8 @@ float4 CloudsAt(float3 view, float3 look)
         const float4 skyLight = CloudLight(1.0);
         const float3 grey = skyLight.rgb * skyLight.rgb * (kLightRange * (1.0 - (0.2 + 0.3 * deck) * thickest));
         const float covered = saturate((shape - from) / span) + deck;
-        return float4(grey, (1.0 - exp(-covered * 3.0)) * saturate(view.y * 6.0));
+        // A closed deck reaches the horizon: it does not thin into the haze.
+        return float4(grey, 1.0 - exp(-covered * 3.0));
     }
     // The clouds form, grow and break up as time goes on, as fast as the
     // fifth light texel's alpha says.

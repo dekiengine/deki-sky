@@ -284,6 +284,10 @@ private:
     float m_ToLightning = -1.0f;
     float m_ToRain = -1.0f;
     float m_ToSnow = -1.0f;
+    // The colour of the clouds' underside, as drawn, and how much of the
+    // horizon they close: what rain and snow fade the distance into.
+    Deki::Vector3 m_DeckColour = Deki::Vector3(0.7f, 0.72f, 0.75f);
+    float m_DeckCloses = 0.0f;
     float m_GroundWet = 0.0f;
     float m_GroundSnow = 0.0f;
     double m_GroundAt = -1.0;

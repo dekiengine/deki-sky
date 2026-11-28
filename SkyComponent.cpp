@@ -631,7 +631,10 @@ bool SkyComponent::ProvideHaze(Deki3D::Haze3D& out) const
         return false;
     }
     // Half shows at hazeDistance: e^(-density * distance) = 1/2.
-    out.density = 0.6931472f / hazeDistance;
+    // Rain and snow fill the air: at their heaviest things are half hidden
+    // six times nearer, and the horizon is lost in them.
+    constexpr float kMist = 5.0f;
+    out.density = 0.6931472f / hazeDistance * (1.0f + kMist * std::max(ShownRain(), ShownSnow()));
     out.color = m_HazeAway;
     out.sunColor = m_HazeToward;
     out.toward = m_HazeKey;
@@ -855,6 +858,8 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
         lit.cover = ShownCover();
         lit.look = ShownLook();
         lit.flash = Flash();
+        m_DeckColour = ToDisplay(CloudLayer::DeckRadiance(lit), lit.exposure);
+        m_DeckCloses = CloudLayer::CoverOf(lit.look, lit.cover) * std::min(lit.look.deck, 1.0f);
         lit.change = std::min(std::max(cloudChange, 0.0f), 1.0f);
         uint8_t texels[CloudLayer::kLightTexels * 4];
         CloudLayer::LightTexels(lit, texels);
@@ -882,6 +887,11 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
     const float horizon = UpOf(2.0f * kDegrees);
     m_HazeAway = m_Corners.Sample(1.0f, horizon);
     m_HazeToward = m_Corners.Sample(0.0f, horizon);
+    // Under a closed deck the distance fades into the clouds' grey, not the
+    // clear sky's colours.
+    const float closes = cloudy ? m_DeckCloses : 0.0f;
+    m_HazeAway = m_HazeAway + (m_DeckColour - m_HazeAway) * closes;
+    m_HazeToward = m_HazeToward + (m_DeckColour - m_HazeToward) * closes;
     m_HazeKey = key;
 
     const Deki::Mat4 turn = GetOwner() ? TurnOf(GetOwner()) : Deki::Mat4::Identity();

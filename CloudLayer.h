@@ -143,6 +143,10 @@ public:
     ///   4  alpha how fast the clouds change (ChangeAt), 1 kFastestChange
     ///   5 to 7 unused
     static void LightTexels(const Light& light, uint8_t* out);
+    /// The light of a closed deck's underside under `light`, as the sky is
+    /// drawn before tone mapping and exposure (give it to ToDisplay with
+    /// the light's exposure): what rain and snow fade the distance into.
+    static Deki::Vector3 DeckRadiance(const Light& light);
     /// How much of the sky `style` covers with the Sky's `cover`: some
     /// styles close it more. The shaders take it in uColor's alpha.
     static float CoverOf(const Look& look, float cover);
