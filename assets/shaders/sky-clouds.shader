@@ -130,18 +130,23 @@ float4 CloudsAt(float3 view, float3 look)
         return float4(0.0, 0.0, 0.0, 0.0);
     }
     const float span = max(uColor.a, 0.02);
-    if (deck >= 0.95)
+    if (deck >= 0.5)
     {
-        // A deck all but closed, a storm's: no beam gets through it (e^-9
-        // of it at most) and its changing shape hardly shows, so it is the
-        // sky's light, less where thick, as the full light below works it
-        // out, for much less. Opaque as a storm deck (CloudLayer's 3).
+        // A deck more closed than open, an overcast's or a storm's: hardly
+        // any beam gets through it (a few hundredths at most) and its
+        // changing shape hardly shows, so it is the sky's light, less where
+        // thick, as the full light below works it out, for much less. Every
+        // pixel of such a sky has cloud, so the full light would be paid
+        // over all of it.
         const float thickest = saturate((map.b - from) / span);
         const float4 skyLight = CloudLight(1.0);
         const float3 grey = skyLight.rgb * skyLight.rgb * (kLightRange * (1.0 - (0.2 + 0.3 * deck) * thickest));
         const float covered = saturate((shape - from) / span) + deck;
-        // A closed deck reaches the horizon: it does not thin into the haze.
-        return float4(grey, 1.0 - exp(-covered * 3.0));
+        // Half closed it thins into the haze towards the horizon, as open
+        // cloud does; all but closed, a storm's, it reaches the horizon.
+        const float low = saturate(view.y * 6.0);
+        const float thinned = low + (1.0 - low) * saturate((deck - 0.5) * 2.2222);
+        return float4(grey, (1.0 - exp(-covered * CloudLight(3.0).b * 8.0)) * thinned);
     }
     // The clouds form, grow and break up as time goes on, as fast as the
     // fifth light texel's alpha says.

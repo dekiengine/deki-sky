@@ -5,6 +5,15 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
 
 ## Unreleased
 
+### Changed
+- **Overcast costs what a storm does**: a deck more closed than open (0.5
+  and up, Overcast's included) takes the short light a storm's deck had:
+  the sky's light, less where thick, with no beam through it. Every pixel
+  of such a sky has cloud, so the full light was paid over all of it: 11.1 M
+  GPU cycles a frame to 9.3 M on the RG40XX H, the one sky that fell under
+  60 frames a second. Half closed it still thins into the haze at the
+  horizon; all but closed it reaches it, as before.
+
 ### Added
 - **Light from the sky and the ground.** Time of Day lights the ambient
   Light by sky and ground: the sky's colour on what faces up, and on what
