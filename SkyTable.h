@@ -46,7 +46,9 @@ public:
     int Height() const { return m_Height; }
 
     /// Starts working out `moment` into the copy behind, unless it is already
-    /// in front or being worked out.
+    /// in front, or another is being worked out: that one is finished and
+    /// shown first, so a light that moves every frame still gets a sky, a
+    /// step behind. Called every frame, it starts the newest once that is.
     void Aim(const Moment& moment);
     /// Works out up to `rows` rows of the copy behind, all of them for 0.
     /// True when a new sky came to the front.

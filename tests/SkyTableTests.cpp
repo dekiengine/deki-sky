@@ -93,6 +93,27 @@ TEST(SkyTable, ANewSkyIsWorkedOutBehindAndShownWhenDone)
     EXPECT_NEAR(table.Front().sun.y, 0.05f, 1e-6f);
 }
 
+TEST(SkyTable, ALightMovingEveryFrameStillGetsASky)
+{
+    SkyTable table;
+    ASSERT_TRUE(table.Resize(9, 9));
+    table.Aim(Moment(0.8f));
+    ASSERT_TRUE(table.Work(DekiSky::EarthAtmosphere(), 8, 0));
+    // The sun going down a little every frame, three rows worked out a
+    // frame: a sky comes to the front every third frame, never more than
+    // that far behind.
+    int shown = 0;
+    float up = 0.8f;
+    for (int frame = 0; frame < 30; ++frame)
+    {
+        up -= 0.02f;
+        table.Aim(Moment(up));
+        shown += table.Work(DekiSky::EarthAtmosphere(), 8, 3) ? 1 : 0;
+    }
+    EXPECT_GE(shown, 9);
+    EXPECT_NEAR(table.Front().sun.y, up, 0.07f);
+}
+
 TEST(SkyTable, AimingAtTheSameSkyAgainWorksNothingOut)
 {
     SkyTable table;

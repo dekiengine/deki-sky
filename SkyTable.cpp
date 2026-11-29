@@ -45,7 +45,11 @@ void SkyTable::Aim(const Moment& moment)
     {
         return;
     }
-    if (Busy() ? Alike(moment, m_Back) : (m_HasFront && Alike(moment, m_Front)))
+    // One being worked out is finished first, whatever is asked for
+    // meanwhile: with the light moving every frame, as a day run fast does,
+    // starting over each time would never show a sky at all. The next call
+    // after it is shown starts the one wanted then.
+    if (Busy() || (m_HasFront && Alike(moment, m_Front)))
     {
         return;
     }

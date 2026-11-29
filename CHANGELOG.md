@@ -5,6 +5,12 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
 
 ## Unreleased
 
+### Fixed
+- **A day run fast keeps its sky**: with the time of day changing every
+  frame the sky's colours and the haze stood still until it stopped, as each
+  frame started the sky's table over before it was done. One being worked
+  out is now finished and shown first, and the newest started after it.
+
 ### Changed
 - **Overcast costs what a storm does**: a deck more closed than open (0.5
   and up, Overcast's included) takes the short light a storm's deck had:
