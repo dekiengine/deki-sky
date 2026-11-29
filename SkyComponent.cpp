@@ -449,7 +449,7 @@ const SkyLookSettings& SettingsOf(SkyLook look)
 {
     //                                       colour contrast haze  sun   ambient
     static const SkyLookSettings kLooks[] = {
-        { 1.0f, 1.0f, 1.0f, 1.2f, 0.7f },      // Natural
+        { 1.0f, 1.0f, 1.0f, 1.3f, 0.6f },      // Natural
         { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },      // Realistic
         { 1.45f, 1.18f, 1.6f, 1.25f, 0.62f },  // Anime
         { 1.6f, 1.05f, 3.0f, 1.1f, 0.95f },    // Cartoon
