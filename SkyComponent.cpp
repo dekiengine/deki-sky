@@ -445,6 +445,28 @@ void SkyComponent::WeatherGround()
     }
 }
 
+const SkyLookSettings& SettingsOf(SkyLook look)
+{
+    //                                       colour contrast haze  sun   ambient
+    static const SkyLookSettings kLooks[] = {
+        { 1.0f, 1.0f, 1.0f, 1.2f, 0.7f },      // Natural
+        { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },      // Realistic
+        { 1.45f, 1.18f, 1.6f, 1.25f, 0.62f },  // Anime
+        { 1.6f, 1.05f, 3.0f, 1.1f, 0.95f },    // Cartoon
+        { 1.25f, 1.1f, 1.2f, 1.2f, 0.7f },     // Vivid
+    };
+    const size_t index = static_cast<size_t>(look);
+    return kLooks[index < sizeof(kLooks) / sizeof(kLooks[0]) ? index : 0];
+}
+
+bool SkyComponent::ProvideGrade(Deki3D::Grade3D& out) const
+{
+    const SkyLookSettings& settings = SettingsOf(look);
+    out.saturation = settings.saturation;
+    out.contrast = settings.contrast;
+    return !out.Neutral();
+}
+
 bool SkyComponent::ProvideWeather(Deki3D::Weather3D& out) const
 {
     if (m_GroundWet <= 0.0f && m_GroundSnow <= 0.0f)
@@ -547,6 +569,7 @@ void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key)
     const auto repeat = [](double v) { return static_cast<float>(v - std::floor(v)); };
     m_Shade.map = &m_ShadeTexture;
     m_Shade.perMetre = perMetre;
+    m_Shade.through = 1.0f - CloudShade();
     m_Shade.offsetX = repeat(key.x / up * CloudLayer::kHeightMetres * skyPerMetre - std::sin(wind) * blown);
     m_Shade.offsetZ = repeat(key.z / up * CloudLayer::kHeightMetres * skyPerMetre + std::cos(wind) * blown);
     if (cloudSpeed > 0.0f || rate > 0.0f || ShownLightning() > 0.0f)
@@ -634,7 +657,9 @@ bool SkyComponent::ProvideHaze(Deki3D::Haze3D& out) const
     // Rain and snow fill the air: at their heaviest things are half hidden
     // six times nearer, and the horizon is lost in them.
     constexpr float kMist = 5.0f;
-    out.density = 0.6931472f / hazeDistance * (1.0f + kMist * std::max(ShownRain(), ShownSnow()));
+    // A look with clear air sees further.
+    out.density =
+        0.6931472f / (hazeDistance * SettingsOf(look).haze) * (1.0f + kMist * std::max(ShownRain(), ShownSnow()));
     out.color = m_HazeAway;
     out.sunColor = m_HazeToward;
     out.toward = m_HazeKey;

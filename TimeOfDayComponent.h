@@ -148,6 +148,7 @@ private:
         float flash;
         float groundSnow;
         bool cloudShadows;
+        uint8_t look;
         const void* sun;
         const void* ambient;
         bool operator==(const Inputs& o) const;

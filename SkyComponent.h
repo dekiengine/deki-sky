@@ -31,6 +31,30 @@ enum class SkyQuality : uint8_t
     High = 3,    // the light through the air worked out for every pixel, on the GPU
 };
 
+/// The look of the day: how strong the colours are, how deep the shadows,
+/// how much the air hides.
+enum class SkyLook : uint8_t
+{
+    Natural = 0,    // a brighter sun and deeper shadows than the air alone gives; costs nothing to draw
+    Realistic = 1,  // as the light and the air make it, nothing added: pale at a distance, soft shadows
+    Anime = 2,      // strong colours, a deep blue sky, clear air, bright light and deep shadows
+    Cartoon = 3,    // the strongest colours, hardly any haze, light all round with soft shadows
+    Vivid = 4,      // Natural with stronger colours and clearer air
+};
+
+/// What a look does to the picture and the light.
+struct SkyLookSettings
+{
+    float saturation;  // Grade3D's
+    float contrast;
+    float haze;     // times as far as Haze Distance things are half hidden
+    float sun;      // times the Time of Day's Sun Strength
+    float ambient;  // times its Ambient Strength
+};
+
+/// `look`'s settings.
+DEKI_SKY_API const SkyLookSettings& SettingsOf(SkyLook look);
+
 DEKI_CATEGORY("3D")
 DEKI_DISPLAY_NAME("Sky")
 DEKI_DESCRIPTION("Draws the sky behind everything: the air lit by the sun and the moon, their disks and the stars. "
@@ -41,6 +65,15 @@ class DEKI_SKY_API SkyComponent : public Deki3D::MeshSourceComponent
 public:
     SkyComponent();
     ~SkyComponent() override;
+
+    DEKI_TOOLTIP("The look of the whole picture. Natural: a brighter sun and deeper shadows than the air alone "
+                 "gives. Realistic: nothing added, pale at a distance. Vivid: Natural with stronger colours and "
+                 "clearer air. Anime: strong colours, a deep sky, clear air and deep shadows. Cartoon: the strongest "
+                 "colours, hardly any haze and light all round. The Time of Day's light follows it. Natural and "
+                 "Realistic cost nothing; the others colour every pixel on the GPU, about a twentieth of a frame on "
+                 "a small one.")
+    DEKI_EXPORT
+    SkyLook look = SkyLook::Natural;
 
     DEKI_TOOLTIP("How the sky is drawn. Mobile colours the corners of a dome and costs almost nothing to draw, for a "
                  "handheld. Medium reads a table of the sky for each pixel. High works the light through the air out "
@@ -81,8 +114,8 @@ public:
     DEKI_TOOLTIP("What kind of clouds: Cumulus, fair-weather heaps with clear sky between; Broken, wider, flatter, "
                  "greyer clumps; Overcast, a closed grey deck, lighter where the sun is behind it; Cirrus, thin high "
                  "wisps streaked along the wind; Storm, a dark, low thundercloud deck that lets little light through; "
-                 "Snow, a soft, pale grey deck, as before and while it snows. Clouds sets how much of the sky they "
-                 "cover.")
+                 "Snow, a soft, pale grey deck, as before and while it snows; Rain, a closed, flat grey deck, darker "
+                 "than Overcast, for steady rain with no thunder. Clouds sets how much of the sky they cover.")
     DEKI_EXPORT
     CloudStyle cloudStyle = CloudStyle::Cumulus;
 
@@ -190,6 +223,7 @@ public:
     float GroundSnow() const { return m_GroundSnow; }
     /// The ground's wetness and snow, for deki-3d's lit meshes.
     bool ProvideWeather(Deki3D::Weather3D& out) const override;
+    bool ProvideGrade(Deki3D::Grade3D& out) const override;
     /// How much of the sun the clouds shown hold back, on average
     /// (CloudLayer::Shade).
     float CloudShade() const;

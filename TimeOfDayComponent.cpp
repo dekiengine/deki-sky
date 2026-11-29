@@ -131,7 +131,7 @@ bool TimeOfDayComponent::Inputs::operator==(const Inputs& o) const
            ambientStrength == o.ambientStrength && nightBrightness == o.nightBrightness && moonAge == o.moonAge &&
            moon == o.moon && dayOfYear == o.dayOfYear && groundColor == o.groundColor && cloudShade == o.cloudShade &&
            cloudThrough == o.cloudThrough && flash == o.flash && groundSnow == o.groundSnow &&
-           cloudShadows == o.cloudShadows && sun == o.sun && ambient == o.ambient;
+           cloudShadows == o.cloudShadows && look == o.look && sun == o.sun && ambient == o.ambient;
 }
 
 Deki::Vector3 TimeOfDayComponent::SunDirection() const
@@ -226,9 +226,27 @@ void TimeOfDayComponent::LightScene()
     const float flash = sky ? sky->Flash() : 0.0f;
     const float groundSnow = sky ? sky->GroundSnow() : 0.0f;
 
-    const Inputs now{ hour,    latitude,   north,        sunStrength, ambientStrength, nightBrightness,
-                      moonAge, moon,       dayOfYear,    groundColor, cloudShade,      cloudThrough,
-                      flash,   groundSnow, cloudShadows, sun,         ambient };
+    // The Sky's look: how bright the sun against the sky's light.
+    const SkyLook look = sky ? sky->look : SkyLook::Realistic;
+
+    const Inputs now{ hour,
+                      latitude,
+                      north,
+                      sunStrength,
+                      ambientStrength,
+                      nightBrightness,
+                      moonAge,
+                      moon,
+                      dayOfYear,
+                      groundColor,
+                      cloudShade,
+                      cloudThrough,
+                      flash,
+                      groundSnow,
+                      cloudShadows,
+                      static_cast<uint8_t>(look),
+                      sun,
+                      ambient };
     if (m_HasApplied && now == m_Applied)
     {
         return;
@@ -239,6 +257,8 @@ void TimeOfDayComponent::LightScene()
     const Deki::Vector3 toSun = SunDirection();
     const Deki::Vector3 toMoon = MoonDirection();
     DaylightSettings settings = Settings();
+    settings.sunStrength *= SettingsOf(look).sun;
+    settings.ambientStrength *= SettingsOf(look).ambient;
     settings.cloudShade = cloudShade;
     settings.cloudShadows = cloudShadows;
     settings.cloudThrough = cloudThrough;

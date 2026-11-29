@@ -5,6 +5,20 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
 
 ## Unreleased
 
+### Added
+- **Look**: the Sky sets the look of the whole picture. Natural (the
+  default): a brighter sun and deeper shadows than the air alone gives.
+  Realistic: nothing added. Vivid: Natural with stronger colours and
+  clearer air. Anime: strong colours, a deep sky, clear air, bright light
+  and deep shadows. Cartoon: the strongest colours, hardly any haze, light
+  all round. Each is how bright the sun is against the sky's light, which
+  the Time of Day follows, how far the haze lets the eye see, and, for the
+  last three, a colour grade every mesh is drawn through (deki-3d's
+  `Grade3D`): about 0.95 M GPU cycles a frame on the RG40XX H, where the
+  first two cost nothing.
+- **Rain, a cloud style**: a closed, flat grey deck, darker than Overcast
+  and lighter than a Storm, for steady rain with no thunder in it.
+
 ### Fixed
 - **A day run fast keeps its sky**: with the time of day changing every
   frame the sky's colours and the haze stood still until it stopped, as each

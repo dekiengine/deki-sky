@@ -46,6 +46,7 @@ enum class CloudStyle : uint8_t
     Cirrus = 3,    // thin high wisps, streaked along the wind
     Storm = 4,     // a dark, low thundercloud deck that lets little light through
     Snow = 5,      // a soft, pale grey deck, as before and while it snows
+    Rain = 6,      // a closed, flat grey deck, darker than Overcast: steady rain with no thunder in it
 };
 
 class DEKI_SKY_API CloudLayer
