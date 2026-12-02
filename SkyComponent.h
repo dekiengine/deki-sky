@@ -40,6 +40,7 @@ enum class SkyLook : uint8_t
     Anime = 2,      // strong colours, a deep blue sky, clear air, bright light and deep shadows
     Cartoon = 3,    // the strongest colours, hardly any haze, light all round with soft shadows
     Vivid = 4,      // Natural with stronger colours and clearer air
+    Stylized = 5,   // a painted sky: colours picked by hand, a crisp sun and flat-shaded clouds; costs least to draw
 };
 
 /// What a look does to the picture and the light.
@@ -66,12 +67,14 @@ public:
     SkyComponent();
     ~SkyComponent() override;
 
-    DEKI_TOOLTIP("The look of the whole picture. Natural: a brighter sun and deeper shadows than the air alone "
-                 "gives. Realistic: nothing added, pale at a distance. Vivid: Natural with stronger colours and "
-                 "clearer air. Anime: strong colours, a deep sky, clear air and deep shadows. Cartoon: the strongest "
-                 "colours, hardly any haze and light all round. The Time of Day's light follows it. Natural and "
-                 "Realistic cost nothing; the others colour every pixel on the GPU, about a twentieth of a frame on "
-                 "a small one.")
+    DEKI_TOOLTIP(
+        "The look of the whole picture. Natural: a brighter sun and deeper shadows than the air alone "
+        "gives. Realistic: nothing added, pale at a distance. Vivid: Natural with stronger colours and "
+        "clearer air. Anime: strong colours, a deep sky, clear air and deep shadows. Cartoon: the strongest "
+        "colours, hardly any haze and light all round. Stylized: a painted sky instead of the air's, a crisp sun "
+        "and flat-shaded clouds, drawn as Mobile whatever the Quality. The Time of Day's light follows it. "
+        "Natural and Realistic cost nothing; the others colour every pixel on the GPU, about a twentieth of "
+        "a frame on a small one.")
     DEKI_EXPORT
     SkyLook look = SkyLook::Natural;
 
@@ -141,6 +144,13 @@ public:
     float cloudSpeed = 10.0f;
 
     DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("Which clouds: each number gives a different sky, and their shadows with it. -1 picks a new one "
+                 "each time the game starts.")
+    DEKI_RANGE(-1, 1000000)
+    DEKI_EXPORT
+    int32_t cloudSeed = 0;
+
+    DEKI_GROUP("Clouds")
     DEKI_TOOLTIP("How fast the clouds form, grow and break up as they drift, and their shadows with them: 0 keeps "
                  "their shapes, 1 changes them in about half a minute.")
     DEKI_SLIDER(0, 1)
@@ -177,11 +187,19 @@ public:
     float weatherChange = 20.0f;
 
     DEKI_GROUP("Clouds")
-    DEKI_TOOLTIP("Which way the wind blows the clouds, in degrees round the vertical axis: 0 towards -Z, 90 towards "
-                 "+X.")
+    DEKI_TOOLTIP("Which way the wind blows, in degrees round the vertical axis: 0 towards -Z, 90 towards +X. It "
+                 "moves the clouds and their shadows, and grass and trees bend with it.")
     DEKI_RANGE(-180, 180)
     DEKI_EXPORT
     float windDirection = 30.0f;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("How far, in degrees, the wind may turn from Wind Direction. Every minute or so it turns to a new "
+                 "way within this, at random, and blows harder or softer: 180 from any side, 0 a steady wind. The "
+                 "clouds, their shadows, the grass and the trees follow it.")
+    DEKI_RANGE(0, 180)
+    DEKI_EXPORT
+    float windChange = 180.0f;
 
     DEKI_GROUP("Shaders")
     DEKI_TOOLTIP("The shader the High sky draws with: this package's sky.shader, or one of your own made from it.")
@@ -194,8 +212,17 @@ public:
     DEKI_EXPORT
     Deki::AssetRef<DekiRendering::ShaderAsset> cloudShader;
 
-    /// The quality this build draws with: Quality, or what Auto picks here.
+    DEKI_GROUP("Shaders")
+    DEKI_TOOLTIP("The shader the Stylized look's clouds draw with: this package's sky-clouds-painted.shader, or one "
+                 "of your own made from it.")
+    DEKI_EXPORT
+    Deki::AssetRef<DekiRendering::ShaderAsset> paintedCloudShader;
+
+    /// The quality this build draws with: Quality, or what Auto picks here;
+    /// Mobile for the Stylized look.
     SkyQuality DrawnQuality() const;
+    /// The Stylized look: a painted sky (PaintedSky.h), not the air's.
+    bool Painted() const { return look == SkyLook::Stylized; }
 
     const Deki3D::Mesh3D* ProvideMesh() override;
     /// The dome round the eye, just inside the camera's far plane.
@@ -223,6 +250,9 @@ public:
     float GroundSnow() const { return m_GroundSnow; }
     /// The ground's wetness and snow, for deki-3d's lit meshes.
     bool ProvideWeather(Deki3D::Weather3D& out) const override;
+    /// The wind now (Wind Direction, turned and rising and falling by Wind
+    /// Change over the clouds' clock), for grass and trees.
+    bool ProvideWind(Deki3D::Wind3D& out) const override;
     bool ProvideGrade(Deki3D::Grade3D& out) const override;
     /// How much of the sun the clouds shown hold back, on average
     /// (CloudLayer::Shade).
@@ -253,7 +283,14 @@ private:
     /// Makes the shade the clouds cast when they change, and lays it under
     /// the clouds this frame, along `key` (towards the key light); none
     /// unless `shades`.
-    void PlaceShade(bool shades, const Deki::Vector3& key);
+    void PlaceShade(bool shades, const Deki::Vector3& key, double cloudClock);
+    /// The clouds' clock, in seconds: real time, or the Time of Day's own
+    /// at a 24-minute day's pace when that runs faster. Moves on by the
+    /// time since its last call.
+    double CloudSeconds();
+    /// The wind at the clouds' clock `cloudClock`, and the clouds moved
+    /// along it since the clock last moved them.
+    void MoveWind(double cloudClock);
 
     /// The sun, the moon and the knobs: a Time of Day's, else the scene's
     /// directional Light as the sun.
@@ -326,6 +363,27 @@ private:
     float m_GroundSnow = 0.0f;
     double m_GroundAt = -1.0;
     double m_WeatherStart = 0.0;
+    double m_CloudClock = 0.0;
+    // The clouds' map was made for this seed; Cloud Seed -1's pick for this run.
+    uint32_t m_CloudSeed = 0;
+    uint32_t m_RunSeed = 0;
+    uint64_t m_CloudClockAtUs = 0;
+    float m_CloudHour = -1.0f;
+    // The wind now, round the vertical axis (radians, 0 towards -Z) and how
+    // hard (0 to 1); how far it has moved the clouds, in repeats of their
+    // map (x and z); and the clouds' clock when it last moved them.
+    float m_WindAngle = 0.0f;
+    float m_WindStrength = 1.0f;
+    double m_MovedX = 0.0;
+    double m_MovedZ = 0.0;
+    double m_MovedAt = -1.0;  // the Time of Day's hour when the clouds' clock last moved
+    // The same in the cirrus streaks' own place, 0 to 1 (CloudLayer::Light's
+    // streakX and streakZ), and how far the air near the ground has moved,
+    // in metres (Wind3D's movedX and movedZ).
+    double m_StreakX = 0.0;
+    double m_StreakZ = 0.0;
+    double m_GroundX = 0.0;
+    double m_GroundZ = 0.0;
     bool m_HasWeather = false;
     Deki3D::CloudShade3D m_Shade;
     uint8_t m_CloudLight[CloudLayer::kLightTexels * 4] = {};
@@ -362,6 +420,7 @@ private:
     float m_BuiltExposure = 0.0f;
     Deki::Mat4 m_BuiltTurn;
     SkyQuality m_BuiltQuality = SkyQuality::Auto;
+    bool m_BuiltPainted = false;
 };
 
 }  // namespace DekiSky

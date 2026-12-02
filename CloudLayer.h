@@ -63,8 +63,8 @@ public:
     /// across the sky.
     static constexpr float kHeightMetres = 1500.0f;
     /// Texels of the colours the shaders light the map with.
-    static constexpr int kLightTexels = 8;
-    static constexpr int kLightShift = 3;
+    static constexpr int kLightTexels = 16;
+    static constexpr int kLightShift = 4;
     /// How much the clouds grow and shrink as they change (ChangeAt), in
     /// rank, and the fastest they do, in radians a second.
     static constexpr float kChange = 0.2f;
@@ -107,16 +107,37 @@ public:
         Deki::Vector3 toward = Deki::Vector3(0.0f, 1.0f, 0.0f);  // towards the sun or the moon, in the world
         Deki::Vector3 beam = Deki::Vector3(1.0f, 1.0f, 1.0f);    // its beam reaching the clouds
         Deki::Vector3 sky = Deki::Vector3(0.04f, 0.08f, 0.16f);  // the sky's light falling on them
-        Deki::Vector3 glow;  // the sky's light just over the horizon below the key light: the twilight glow
-        float exposure = kSkyExposure;                           // as the sky is drawn (Daylight)
-        float cover = 0.4f;                                      // 0 a clear sky, 1 overcast
-        Look look;                                               // the clouds' style, or a blend of two
-        float flash = 0.0f;   // a lightning flash lighting them from inside, 0 to 1 (Lightning)
-        float change = 0.0f;  // how fast the clouds change, 0 to 1 (the Sky's Cloud Change)
+        Deki::Vector3 glow;             // the sky's light just over the horizon below the key light: the twilight glow
+        float exposure = kSkyExposure;  // as the sky is drawn (Daylight)
+        float cover = 0.4f;             // 0 a clear sky, 1 overcast
+        Look look;                      // the clouds' style, or a blend of two
+        float flash = 0.0f;             // a lightning flash lighting them from inside, 0 to 1 (Lightning)
+        float change = 0.0f;            // how fast the clouds change, 0 to 1 (the Sky's Cloud Change)
+        // How far the wind has moved the clouds, in repeats of the map (x
+        // and z), and the finer read kDetail times finer at 0.85 of the
+        // speed; each 0 to 1, as the map repeats. How far they have changed,
+        // 0 to 1 of kPhaseRange (ChangeAt's phase).
+        float driftX = 0.0f;
+        float driftZ = 0.0f;
+        float fineX = 0.0f;
+        float fineZ = 0.0f;
+        float phase = 0.0f;
+        // How far the wind has moved them along and across the way cirrus
+        // streaks lie (the shaders' uColor red and green), 0 to 1 each.
+        float streakX = 0.0f;
+        float streakZ = 0.0f;
     };
 
-    /// Makes the map. False when there is not enough memory.
-    bool Make();
+    /// How much finer the shaders read the map to wear the edges
+    /// (sky-clouds.shader's kDetail), and how far ChangeAt's phase runs
+    /// before it starts again.
+    static constexpr float kDetail = 6.0f;
+    static constexpr float kPhaseRange = 628.31853f;
+
+    /// Makes the map for `seed` (0 the clouds as they always were, each
+    /// other number another sky), again when the seed changes. False when
+    /// there is not enough memory.
+    bool Make(uint32_t seed = 0);
     bool Made() const { return !m_Pixels.Empty(); }
 
     /// The map: kSide rows of kSide RGBA texels.
@@ -142,7 +163,13 @@ public:
     ///      the deck is, blue how soon cloud hides the sky (an eighth),
     ///      alpha how large the clouds are (half)
     ///   4  alpha how fast the clouds change (ChangeAt), 1 kFastestChange
-    ///   5 to 7 unused
+    ///   5  how far the wind has moved them (driftX, driftZ), each in 16
+    ///      bits: red and green high and low of x, blue and alpha of z
+    ///   6  the same for the finer read (fineX, fineZ)
+    ///   7  red and green: how far they have changed (phase), 16 bits
+    ///   8  how far the wind has moved them in the cirrus streaks' place
+    ///      (streakX, streakZ), as texel 5
+    ///   9 to 15 unused
     static void LightTexels(const Light& light, uint8_t* out);
     /// The light of a closed deck's underside under `light`, as the sky is
     /// drawn before tone mapping and exposure (give it to ToDisplay with
@@ -203,7 +230,14 @@ public:
     static float Lightning(double seconds, float often);
 
 private:
+    /// The map for `seed` as it was kept the last time it was made, if it
+    /// was: false when not (or in the editor), and Make makes it.
+    bool LoadKept(uint32_t seed);
+    /// Keeps the map just made for `seed` in the game's own files.
+    void Keep(uint32_t seed) const;
+
     Deki::Buffer<uint8_t> m_Pixels;
+    uint32_t m_Seed = 0;
 };
 
 /// Gradient noise on a lattice `period` cells a side that wraps, so it

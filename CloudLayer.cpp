@@ -2,11 +2,33 @@
 
 #include "SunPath.h"
 
+#include <deki/providers/FileSystem.h>
+
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace DekiSky
 {
+
+namespace
+{
+
+// The map as Make made it, kept in the game's own files (F:/): making it
+// takes a small device's CPU half a second at every start (the RG40XX H's),
+// reading it back a few hundredths. Not in the editor, whose files are the
+// project's. kKeptVersion goes up whenever Make makes another map.
+constexpr uint32_t kKeptMagic = 0x504D4344u;  // "DCMP"
+constexpr uint32_t kKeptVersion = 1;
+
+void KeptPath(uint32_t seed, char* path, size_t room)
+{
+    std::snprintf(path, room, "F:/clouds-%u-%u-%u.bin", static_cast<unsigned>(seed),
+                  static_cast<unsigned>(CloudLayer::kSide), static_cast<unsigned>(kKeptVersion));
+}
+
+}  // namespace
+
 namespace
 {
 
@@ -164,12 +186,19 @@ float TilingBillows(float x, float y, int period, uint32_t seed)
     return 1.0f - std::min(std::sqrt(nearest), 1.0f);
 }
 
-bool CloudLayer::Make()
+bool CloudLayer::Make(uint32_t seed)
 {
-    if (Made())
+    if (Made() && seed == m_Seed)
     {
         return true;
     }
+    m_Seed = seed;
+    if (LoadKept(seed))
+    {
+        return true;
+    }
+    // Mixed into every noise's own number: 0 keeps them as they always were.
+    const uint32_t s = seed * 0x9E3779B9u;
     constexpr size_t kTexels = static_cast<size_t>(kSide) * kSide;
     constexpr int kBins = 4096;
     Deki::Buffer<float> shape;
@@ -191,21 +220,21 @@ bool CloudLayer::Make()
         {
             const float u = static_cast<float>(x) / static_cast<float>(kSide);
             const float v = static_cast<float>(y) / static_cast<float>(kSide);
-            const float wu = u + TilingNoise(u * 4.0f, v * 4.0f, 4, 11u) * 0.03f;
-            const float wv = v + TilingNoise(u * 4.0f, v * 4.0f, 4, 23u) * 0.03f;
+            const float wu = u + TilingNoise(u * 4.0f, v * 4.0f, 4, 11u ^ s) * 0.03f;
+            const float wv = v + TilingNoise(u * 4.0f, v * 4.0f, 4, 23u ^ s) * 0.03f;
             float perlin = 0.5f;
             float weight = 0.5f;
             int period = 6;
             for (int octave = 0; octave < 5; ++octave)
             {
                 perlin += weight * TilingNoise(wu * static_cast<float>(period), wv * static_cast<float>(period), period,
-                                               101u + static_cast<uint32_t>(octave));
+                                               (101u + static_cast<uint32_t>(octave)) ^ s);
                 weight *= 0.5f;
                 period *= 2;
             }
-            const float billows = 0.625f * TilingBillows(wu * 12.0f, wv * 12.0f, 12, 201u) +
-                                  0.25f * TilingBillows(wu * 24.0f, wv * 24.0f, 24, 202u) +
-                                  0.125f * TilingBillows(wu * 48.0f, wv * 48.0f, 48, 203u);
+            const float billows = 0.625f * TilingBillows(wu * 12.0f, wv * 12.0f, 12, 201u ^ s) +
+                                  0.25f * TilingBillows(wu * 24.0f, wv * 24.0f, 24, 202u ^ s) +
+                                  0.125f * TilingBillows(wu * 48.0f, wv * 48.0f, 48, 203u ^ s);
             shape[static_cast<size_t>(y * kSide + x)] = (perlin - (billows - 1.0f)) / (2.0f - billows);
         }
     }
@@ -262,7 +291,7 @@ bool CloudLayer::Make()
         {
             const float u = static_cast<float>(x) / static_cast<float>(kSide);
             const float v = static_cast<float>(y) / static_cast<float>(kSide);
-            const float bend = (TilingStreaks(u * 3.0f, v * 3.0f, 3, 3, 7u) - 0.5f) * 0.25f;
+            const float bend = (TilingStreaks(u * 3.0f, v * 3.0f, 3, 3, 7u ^ s) - 0.5f) * 0.25f;
             float sum = 0.0f;
             float weight = 0.5f;
             int across = 2;
@@ -270,7 +299,7 @@ bool CloudLayer::Make()
             for (int octave = 0; octave < 5; ++octave)
             {
                 sum += weight * TilingStreaks(u * static_cast<float>(across), (v + bend) * static_cast<float>(down),
-                                              across, down, 50u + static_cast<uint32_t>(octave));
+                                              across, down, (50u + static_cast<uint32_t>(octave)) ^ s);
                 weight *= 0.5f;
                 across *= 2;
                 down *= 2;
@@ -283,7 +312,61 @@ bool CloudLayer::Make()
     {
         m_Pixels[i * 4 + 3] = byte(shape[i]);
     }
+    Keep(seed);
     return true;
+}
+
+bool CloudLayer::LoadKept(uint32_t seed)
+{
+#ifdef DEKI_EDITOR
+    (void)seed;
+    return false;
+#else
+    char path[64];
+    KeptPath(seed, path, sizeof(path));
+    Deki::IFileSystem* files = Deki::FileSystem::GetFileSystemForPath(path);
+    if (!files || !files->FileExists(path))
+    {
+        return false;
+    }
+    Deki::IFileSystem::FileHandle file = files->OpenFile(path, Deki::IFileSystem::OpenMode::ReadBinary);
+    if (!file)
+    {
+        return false;
+    }
+    constexpr size_t kBytes = static_cast<size_t>(kSide) * kSide * 4;
+    uint32_t head[2] = {};  // the magic, the bytes
+    bool read = files->ReadFile(file, head, sizeof(head)) == sizeof(head) && head[0] == kKeptMagic &&
+                head[1] == kBytes && m_Pixels.Allocate(kBytes, Deki::Memory::External) &&
+                files->ReadFile(file, m_Pixels.Data(), kBytes) == kBytes;
+    files->CloseFile(file);
+    if (!read)
+    {
+        m_Pixels.Reset();
+    }
+    return read;
+#endif
+}
+
+void CloudLayer::Keep(uint32_t seed) const
+{
+#ifdef DEKI_EDITOR
+    (void)seed;
+#else
+    char path[64];
+    KeptPath(seed, path, sizeof(path));
+    Deki::IFileSystem* files = Deki::FileSystem::GetFileSystemForPath(path);
+    Deki::IFileSystem::FileHandle file =
+        files ? files->OpenFile(path, Deki::IFileSystem::OpenMode::WriteBinary) : nullptr;
+    if (!file)
+    {
+        return;
+    }
+    const uint32_t head[2] = { kKeptMagic, static_cast<uint32_t>(m_Pixels.Count()) };
+    files->WriteFile(file, head, sizeof(head));
+    files->WriteFile(file, m_Pixels.Data(), m_Pixels.Count());
+    files->CloseFile(file);
+#endif
 }
 
 CloudLayer::Look CloudLayer::StyleLook(CloudStyle style)
@@ -490,10 +573,23 @@ void CloudLayer::LightTexels(const Light& light, uint8_t* out)
     put(2, light.toward.Normalized() * 0.5f + Deki::Vector3(0.5f, 0.5f, 0.5f), cover);
     put(3, Deki::Vector3(look.wisps, look.deck, look.opaque / 8.0f), look.size / 2.0f);
     put(4, Deki::Vector3(), light.change);
-    for (int texel = 5; texel < kLightTexels; ++texel)
+    // Places 0 to 1 in 16 bits each: the clouds move by a texel of the map
+    // in many frames, so 8 bits would step.
+    const auto sixteen = [&](int texel, float a, float b)
     {
-        put(texel, Deki::Vector3(), 0.0f);
-    }
+        const auto code = [](float v)
+        { return static_cast<uint32_t>(std::lround(std::min(std::max(v, 0.0f), 1.0f) * 65535.0f)); };
+        const uint32_t ca = code(a);
+        const uint32_t cb = code(b);
+        out[texel * 4 + 0] = static_cast<uint8_t>(ca >> 8);
+        out[texel * 4 + 1] = static_cast<uint8_t>(ca & 255u);
+        out[texel * 4 + 2] = static_cast<uint8_t>(cb >> 8);
+        out[texel * 4 + 3] = static_cast<uint8_t>(cb & 255u);
+    };
+    sixteen(5, light.driftX, light.driftZ);
+    sixteen(6, light.fineX, light.fineZ);
+    sixteen(7, light.phase, 0.0f);
+    sixteen(8, light.streakX, light.streakZ);
 }
 
 }  // namespace DekiSky

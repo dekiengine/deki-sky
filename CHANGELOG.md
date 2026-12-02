@@ -6,6 +6,33 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **The clouds' map is kept**: made once, it is kept in the game's own
+  files (`F:/clouds-<seed>-...bin`) and read back at the next start: on
+  the RG40XX H 2 ms instead of half a second of every start.
+- **Wind Change**: as in an open-world game, the wind keeps a way for
+  about a minute and then turns to another over 15 seconds, at random
+  within this many degrees of Wind Direction (180, the default: from any
+  side), and blows harder or softer with it. The clouds and their shadows
+  move along it, and grass and trees bend with it (deki-3d's `Wind3D`,
+  which also carries how far the air near the ground has moved, for the
+  gusts across them).
+
+### Fixed
+- **Cirrus no longer swings across the sky**: its streaks lie along Wind
+  Direction, as high up the wind keeps its way, and drift with the wind
+  from a place of their own (the clouds' light texel 8; the light image is
+  16 texels wide now). Laid along the wind, they turned about the far
+  middle of the clouds' map as it turned, and jumped each time the drift
+  started again across the map.
+- **Cloud Seed**: each number gives a different sky (0 the clouds as they
+  were), and the clouds' shadows with it; -1 picks a new one each time the
+  game starts.
+- **Clouds keep the day's pace**: the clouds and their shadows drift and
+  change on one clock: real time, or the day's own at a 24-minute day's
+  pace when the hour moves faster (Day Length, or a script running the day
+  fast), so a time-lapse day sweeps them along with the sun. Their
+  drift reaches the shaders in the clouds' light texels, so the sky and the
+  shade on the ground no longer drift apart.
 - **Look**: the Sky sets the look of the whole picture. Natural (the
   default): a brighter sun and deeper shadows than the air alone gives.
   Realistic: nothing added. Vivid: Natural with stronger colours and
@@ -16,6 +43,15 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
   last three, a colour grade every mesh is drawn through (deki-3d's
   `Grade3D`): about 0.95 M GPU cycles a frame on the RG40XX H, where the
   first two cost nothing.
+- **Stylized, a look**: a painted sky instead of the air's: colours picked
+  by hand for night, dusk, sunset, golden hour and day, a pale band at the
+  horizon under a deep blue, and a soft glow round the sun; the sun a flat
+  disk; the clouds two flat tones, lit and in shade, with a crisp outline
+  and a bright rim towards the sun (`sky-clouds-painted.shader`, the Sky's
+  Painted Cloud Shader). It always draws as Mobile, so it costs least.
+  Its light is a painted game's too: much more light in the shade (1.3
+  times the Ambient Strength) and a slightly softer sun, so faces turned
+  from the sun keep their colour instead of going dark grey.
 - **Rain, a cloud style**: a closed, flat grey deck, darker than Overcast
   and lighter than a Storm, for steady rain with no thunder in it.
 

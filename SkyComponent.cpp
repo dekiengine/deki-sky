@@ -1,6 +1,7 @@
 #include "SkyComponent.h"
 
 #include "Atmosphere.h"
+#include "PaintedSky.h"
 #include "SkyGrid.h"
 #include "SunPath.h"
 #include "TimeOfDayComponent.h"
@@ -177,6 +178,28 @@ const TimeOfDayComponent* FindTime(const Deki::Object* object)
     return nullptr;
 }
 
+/// The Time of Day a Sky follows: its own object's first, else the scene's
+/// first.
+const TimeOfDayComponent* TimeOf(const Deki::Object* owner)
+{
+    if (const TimeOfDayComponent* time = FindTime(owner))
+    {
+        return time;
+    }
+    const Deki::Scene* scene = owner ? owner->GetOwnerScene() : nullptr;
+    if (scene)
+    {
+        for (const Deki::Object* root : scene->GetObjects())
+        {
+            if (const TimeOfDayComponent* time = FindTime(root))
+            {
+                return time;
+            }
+        }
+    }
+    return nullptr;
+}
+
 template <typename T>
 const T* FindInScene(const Deki::Object* anyObject)
 {
@@ -238,6 +261,35 @@ void SetTexture(Deki3D::Texture3D& texture, const uint8_t* pixels, int width, in
     texture.revision = Deki3D::NextRevision();
 }
 
+// How long the wind keeps a way, and how long it takes to turn to the next,
+// in seconds of the clouds' clock.
+constexpr double kWindHold = 75.0;
+constexpr double kWindTurn = 15.0;
+
+// A byte of 0 to 1, as uColor carries it.
+uint8_t UnitByte(float v)
+{
+    return static_cast<uint8_t>(std::lround(std::min(std::max(v, 0.0f), 1.0f) * 255.0f));
+}
+
+// The way cirrus streaks lie, a unit x and z, as the cloud shaders work it
+// out from uColor's red and green: Wind Direction, to a byte each.
+void StreakWay(float windDirection, float& x, float& z)
+{
+    const float angle = windDirection * kDegrees;
+    x = UnitByte(std::sin(angle) * 0.5f + 0.5f) / 255.0f * 2.0f - 1.0f + 1e-4f;
+    z = UnitByte(-std::cos(angle) * 0.5f + 0.5f) / 255.0f * 2.0f - 1.0f;
+    const float length = std::sqrt(x * x + z * z);
+    x /= length;
+    z /= length;
+}
+
+// `v` brought into 0 to `range`.
+double Wrap(double v, double range)
+{
+    return v - std::floor(v / range) * range;
+}
+
 }  // namespace
 
 SkyComponent::SkyComponent()
@@ -246,6 +298,8 @@ SkyComponent::SkyComponent()
     highShader.guid = "46d0e9f3-8351-5cef-3595-79fa1a8d3b1b";
     // And its sky-clouds.shader.
     cloudShader.guid = "d1cf1e89-de1f-5925-3672-1fed19361d92";
+    // And its sky-clouds-painted.shader, for the Stylized look.
+    paintedCloudShader.guid = "926f0f68-16aa-8ba8-f2a3-3b1d4e543dfd";
     m_Mesh.layout = Deki3D::LayoutPNTC();
     m_Mesh.indexBytes = 2;
     m_Mesh.submeshes = m_Parts;
@@ -266,6 +320,12 @@ SkyComponent::~SkyComponent() = default;
 
 SkyQuality SkyComponent::DrawnQuality() const
 {
+    // A painted sky's colours change slowly over the dome: its corners are
+    // enough.
+    if (Painted())
+    {
+        return SkyQuality::Mobile;
+    }
     if (quality != SkyQuality::Auto)
     {
         return quality;
@@ -291,19 +351,8 @@ SkyQuality SkyComponent::DrawnQuality() const
 SkyComponent::Lighting SkyComponent::Look() const
 {
     Lighting lighting;
-    // A Time of Day: its own object's first, else the scene's first.
     const Deki::Scene* scene = GetOwner() ? GetOwner()->GetOwnerScene() : nullptr;
-    const TimeOfDayComponent* time = FindTime(GetOwner());
-    if (!time && scene)
-    {
-        for (const Deki::Object* root : scene->GetObjects())
-        {
-            if ((time = FindTime(root)) != nullptr)
-            {
-                break;
-            }
-        }
-    }
+    const TimeOfDayComponent* time = TimeOf(GetOwner());
     if (time)
     {
         lighting.sun = time->SunDirection();
@@ -454,6 +503,7 @@ const SkyLookSettings& SettingsOf(SkyLook look)
         { 1.45f, 1.18f, 1.6f, 1.25f, 0.62f },  // Anime
         { 1.6f, 1.05f, 3.0f, 1.1f, 0.95f },    // Cartoon
         { 1.25f, 1.1f, 1.2f, 1.2f, 0.7f },     // Vivid
+        { 1.15f, 1.06f, 1.8f, 0.9f, 1.3f },    // Stylized
     };
     const size_t index = static_cast<size_t>(look);
     return kLooks[index < sizeof(kLooks) / sizeof(kLooks[0]) ? index : 0];
@@ -495,7 +545,97 @@ float SkyComponent::Flash() const
     return CloudLayer::Lightning(static_cast<double>(Deki::Time::GetTimeUs()) / 1e6, often);
 }
 
-void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key)
+double SkyComponent::CloudSeconds()
+{
+    // The clouds keep the day's pace, however the hour is moved on (the
+    // clock's Day Length, or a script running the day fast): each frame they
+    // move on by the real time, or by the day's time a 60th of it (a
+    // 24-minute day's pace) when that is more, so a day run fast sweeps
+    // them and their shadows along with the sun. A long pause (a breakpoint,
+    // a hitch) counts as a second; an hour set back, as no time.
+    const uint64_t now = Deki::Time::GetTimeUs();
+    const double real = m_CloudClockAtUs != 0 ? static_cast<double>(now - m_CloudClockAtUs) / 1e6 : 0.0;
+    m_CloudClockAtUs = now;
+    constexpr double kUsualPace = 86400.0 / (24.0 * 60.0);  // the day's seconds a real one in a 24-minute day
+    double day = 0.0;
+    if (const TimeOfDayComponent* time = TimeOf(GetOwner()))
+    {
+        if (m_CloudHour >= 0.0f)
+        {
+            float moved = time->hour - m_CloudHour;
+            if (moved < -12.0f)
+            {
+                moved += 24.0f;  // past midnight
+            }
+            day = std::max(static_cast<double>(moved), 0.0) * 3600.0 / kUsualPace;
+        }
+        m_CloudHour = time->hour;
+    }
+    m_CloudClock += std::max(std::min(real, 1.0), std::min(day, 600.0));
+    return m_CloudClock;
+}
+
+void SkyComponent::MoveWind(double cloudClock)
+{
+    // As in an open-world game, the wind keeps a way for a while (kWindHold)
+    // and then turns to another over some seconds (kWindTurn): any way
+    // within Wind Change of Wind Direction, at random, and harder or softer
+    // with it. With Wind Change at 180 it can come from any side. (Swaying
+    // a little either side of Wind Direction, it looked like a wind that
+    // always blew the same way.) A slow wobble keeps it alive between turns.
+    const double t = cloudClock;
+    const float change = std::min(std::max(windChange, 0.0f), 180.0f) * kDegrees;
+    const double turnNumber = std::floor(t / kWindHold);
+    const auto pick = [&](double n, uint32_t salt)
+    { return Hash((static_cast<uint32_t>(static_cast<int64_t>(n)) * 2654435761u) ^ m_CloudSeed ^ salt); };
+    const auto wayOf = [&](double n) { return (pick(n, 0u) * 2.0f - 1.0f) * change; };
+    const auto hardOf = [&](double n) { return pick(n, 0x5bd1e995u); };
+    float s = static_cast<float>(std::min(std::max((t - turnNumber * kWindHold) / kWindTurn, 0.0), 1.0));
+    s = s * s * (3.0f - 2.0f * s);
+    const float from = wayOf(turnNumber - 1.0);
+    float turn = wayOf(turnNumber) - from;
+    if (change > kPi - 1e-3f)
+    {
+        turn = std::remainder(turn, 2.0f * kPi);  // the shorter way round
+    }
+    const float wobble = 0.06f * (change / kPi) * static_cast<float>(std::sin(t / 5.3));
+    m_WindAngle = windDirection * kDegrees + from + turn * s + wobble;
+    const float hard = hardOf(turnNumber - 1.0) + (hardOf(turnNumber) - hardOf(turnNumber - 1.0)) * s;
+    m_WindStrength = 1.0f - (change / kPi) * 0.6f * (1.0f - hard);
+    // The clouds move along it, as far as it blew since the clock last moved
+    // them: a turn changes their path, it does not jump them.
+    const double since = m_MovedAt >= 0.0 ? std::max(t - m_MovedAt, 0.0) : 0.0;
+    m_MovedAt = t;
+    const double along =
+        since * cloudSpeed * (0.7 + 0.3 * m_WindStrength) * static_cast<double>(CloudLayer::WindToMap());
+    const double movedX = std::sin(m_WindAngle) * along;
+    const double movedZ = -std::cos(m_WindAngle) * along;
+    m_MovedX += movedX;
+    m_MovedZ += movedZ;
+    // The same in the cirrus streaks' own place (they lie along Wind
+    // Direction), so they drift with the wind without turning with it.
+    float streakX = 0.0f;
+    float streakZ = 0.0f;
+    StreakWay(windDirection, streakX, streakZ);
+    m_StreakX = Wrap(m_StreakX + movedX * streakX + movedZ * streakZ, 1.0);
+    m_StreakZ = Wrap(m_StreakZ - movedX * streakZ + movedZ * streakX, 1.0);
+    // And the air near the ground, for gusts rolling across grass and trees.
+    const double ground = since * Deki3D::Wind3D::kGustSpeed * (0.4 + 0.6 * m_WindStrength);
+    m_GroundX = Wrap(m_GroundX + std::sin(m_WindAngle) * ground, Deki3D::Wind3D::kRepeat);
+    m_GroundZ = Wrap(m_GroundZ - std::cos(m_WindAngle) * ground, Deki3D::Wind3D::kRepeat);
+}
+
+bool SkyComponent::ProvideWind(Deki3D::Wind3D& out) const
+{
+    out.towardX = std::sin(m_WindAngle);
+    out.towardZ = -std::cos(m_WindAngle);
+    out.strength = m_WindStrength;
+    out.movedX = static_cast<float>(m_GroundX);
+    out.movedZ = static_cast<float>(m_GroundZ);
+    return true;
+}
+
+void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key, double cloudClock)
 {
     if (!shades)
     {
@@ -507,9 +647,8 @@ void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key)
     // second map, which takes the first's place when done.
     constexpr int kTexels = CloudLayer::kShadeSide * CloudLayer::kShadeSide;
     constexpr int kRowsAFrame = 16;
-    const double seconds = static_cast<double>(Deki::Time::GetTimeUs()) / 1e6;
     const float rate = std::min(std::max(cloudChange, 0.0f), 1.0f) * CloudLayer::kFastestChange;
-    const float phase = static_cast<float>(std::fmod(seconds * rate, 6.2831853 * 100.0));
+    const float phase = static_cast<float>(std::fmod(cloudClock * rate, static_cast<double>(CloudLayer::kPhaseRange)));
     const CloudLayer::Look look = ShownLook();
     const float cover = ShownCover();
     const bool differs = !(look == m_ShadeLook) || cover != m_ShadeCover;
@@ -563,15 +702,14 @@ void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key)
     const float perMetre = CloudLayer::ShadePerMetre(m_ShadeLook, cloudShadowSize);
     const float skyPerMetre = CloudLayer::SkyPerMetre(m_ShadeLook);
     const float up = std::max(key.y, 0.1f);
-    const float wind = windDirection * kDegrees;
-    // As fast across the map as the clouds overhead move across theirs.
-    const double blown = seconds * cloudSpeed * CloudLayer::WindToMap();
+    (void)cloudClock;
+    // As far across the map as the clouds overhead moved across theirs.
     const auto repeat = [](double v) { return static_cast<float>(v - std::floor(v)); };
     m_Shade.map = &m_ShadeTexture;
     m_Shade.perMetre = perMetre;
     m_Shade.through = 1.0f - CloudShade();
-    m_Shade.offsetX = repeat(key.x / up * CloudLayer::kHeightMetres * skyPerMetre - std::sin(wind) * blown);
-    m_Shade.offsetZ = repeat(key.z / up * CloudLayer::kHeightMetres * skyPerMetre + std::cos(wind) * blown);
+    m_Shade.offsetX = repeat(key.x / up * CloudLayer::kHeightMetres * skyPerMetre - m_MovedX);
+    m_Shade.offsetZ = repeat(key.z / up * CloudLayer::kHeightMetres * skyPerMetre - m_MovedZ);
     if (cloudSpeed > 0.0f || rate > 0.0f || ShownLightning() > 0.0f)
     {
         Deki::Time::NoteTimeDrivenFrame();
@@ -590,7 +728,8 @@ void SkyComponent::SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& ligh
     mesh->tintColor = Deki::Color(255, 255, 255);
     mesh->castShadows = false;
     const std::string& wanted =
-        drawn == SkyQuality::High ? highShader.guid : (cloudy ? cloudShader.guid : std::string());
+        drawn == SkyQuality::High ? highShader.guid
+                                  : (cloudy ? (Painted() ? paintedCloudShader.guid : cloudShader.guid) : std::string());
     if (mesh->shader.guid != wanted)
     {
         mesh->shader.guid = wanted;
@@ -605,11 +744,12 @@ void SkyComponent::SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& ligh
     {
         mesh->shaderParams = params;
     }
-    // uColor: which way the wind blows (red, green) and how fast (blue), and
-    // how much of the sky the clouds cover (alpha, 0 for none).
+    // uColor: which way cirrus streaks lie, Wind Direction (red, green: high
+    // up the wind keeps its way, and streaks that turned with the wind
+    // swung across the sky), how fast the wind is (blue), and how much of
+    // the sky the clouds cover (alpha, 0 for none).
     const float wind = windDirection * kDegrees;
-    const auto byte = [](float v)
-    { return static_cast<uint8_t>(std::lround(std::min(std::max(v, 0.0f), 1.0f) * 255.0f)); };
+    const auto byte = [](float v) { return UnitByte(v); };
     const Deki::Color colour(byte(std::sin(wind) * 0.5f + 0.5f), byte(-std::cos(wind) * 0.5f + 0.5f),
                              byte(cloudSpeed / kFastestWind),
                              cloudy ? std::max<uint8_t>(byte(CloudLayer::CoverOf(ShownLook(), ShownCover())), 1) : 0);
@@ -793,11 +933,28 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
             drawn = SkyQuality::Mobile;
         }
     }
+    const double cloudClock = CloudSeconds();
+    MoveWind(cloudClock);
     // Clouds are drawn by a shader: High's own, or the clouds' shader.
     ChangeWeather();
     WeatherGround();
-    const bool cloudy = ShownCover() > 0.0f && OnGpu(GetOwner()) &&
-                        (drawn == SkyQuality::High || cloudShader.Get() != nullptr) && m_Clouds.Make();
+    // Cloud Seed -1: a seed of this run's own, picked once.
+    if (cloudSeed < 0 && m_RunSeed == 0)
+    {
+        m_RunSeed = static_cast<uint32_t>(Deki::Time::GetTimeUs() % 999983u) + 1u;
+    }
+    const uint32_t seed = cloudSeed < 0 ? m_RunSeed : static_cast<uint32_t>(cloudSeed);
+    const bool cloudy =
+        ShownCover() > 0.0f && OnGpu(GetOwner()) &&
+        (drawn == SkyQuality::High || (Painted() ? paintedCloudShader : cloudShader).Get() != nullptr) &&
+        m_Clouds.Make(seed);
+    if (cloudy && seed != m_CloudSeed)
+    {
+        // Another sky: its picture and its shade made again.
+        m_CloudSeed = seed;
+        m_CloudTexture.pixels = nullptr;
+        m_ShadeCover = -1.0f;
+    }
     if (drawn != m_BuiltQuality)
     {
         [[maybe_unused]] static const char* const kNames[] = { "Auto", "Mobile", "Medium", "High" };
@@ -840,7 +997,7 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
         return swapped;
     };
     bool changed = false;
-    if (m_Corners.Resize(kCornerColumns, kCornerRows))
+    if (!Painted() && m_Corners.Resize(kCornerColumns, kCornerRows))
     {
         changed |= work(m_Corners);
     }
@@ -886,6 +1043,18 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
         m_DeckColour = ToDisplay(CloudLayer::DeckRadiance(lit), lit.exposure);
         m_DeckCloses = CloudLayer::CoverOf(lit.look, lit.cover) * std::min(lit.look.deck, 1.0f);
         lit.change = std::min(std::max(cloudChange, 0.0f), 1.0f);
+        // Where the wind has taken them, and how far they have changed, on
+        // the clouds' clock: the shaders read these, as the shade does.
+        const auto repeat = [](double v) { return static_cast<float>(v - std::floor(v)); };
+        lit.driftX = repeat(m_MovedX);
+        lit.driftZ = repeat(m_MovedZ);
+        lit.fineX = repeat(m_MovedX * 0.85 * CloudLayer::kDetail);
+        lit.fineZ = repeat(m_MovedZ * 0.85 * CloudLayer::kDetail);
+        lit.streakX = static_cast<float>(m_StreakX);
+        lit.streakZ = static_cast<float>(m_StreakZ);
+        lit.phase = static_cast<float>(std::fmod(cloudClock * lit.change * CloudLayer::kFastestChange,
+                                                 static_cast<double>(CloudLayer::kPhaseRange)) /
+                                       CloudLayer::kPhaseRange);
         uint8_t texels[CloudLayer::kLightTexels * 4];
         CloudLayer::LightTexels(lit, texels);
         if (!m_CloudLightTexture.pixels || !std::equal(texels, texels + sizeof(texels), m_CloudLight))
@@ -895,23 +1064,31 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
                        Deki::TextureFilter::Point);
         }
     }
-    PlaceShade(cloudy && cloudShadows, key);
+    PlaceShade(cloudy && cloudShadows, key, cloudClock);
     SetUpMaterials(drawn, cloudy);
     // A sky still being worked out comes in over the next frames, so a view
     // that draws only on a change keeps drawing until it is shown.
-    if (m_Corners.Busy() || (drawn == SkyQuality::Medium && m_Table.Busy()))
+    if ((!Painted() && m_Corners.Busy()) || (drawn == SkyQuality::Medium && m_Table.Busy()))
     {
         Deki::Time::NoteTimeDrivenFrame();
     }
-    if (!m_Corners.HasFront())
+    if (!Painted() && !m_Corners.HasFront())
     {
         return;
     }
     // The haze takes the sky's colour just over the horizon, behind the key
     // light and towards it.
     const float horizon = UpOf(2.0f * kDegrees);
-    m_HazeAway = m_Corners.Sample(1.0f, horizon);
-    m_HazeToward = m_Corners.Sample(0.0f, horizon);
+    if (Painted())
+    {
+        m_HazeAway = PaintedSkyAt(GridDirection(1.0f, horizon, toward, side), lighting.sun);
+        m_HazeToward = PaintedSkyAt(GridDirection(0.0f, horizon, toward, side), lighting.sun);
+    }
+    else
+    {
+        m_HazeAway = m_Corners.Sample(1.0f, horizon);
+        m_HazeToward = m_Corners.Sample(0.0f, horizon);
+    }
     // Under a closed deck the distance fades into the clouds' grey, not the
     // clear sky's colours.
     const float closes = cloudy ? m_DeckCloses : 0.0f;
@@ -938,8 +1115,8 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
     }
     constexpr float kSameWay = 1.0f - 1e-7f;
     const bool rebuild =
-        !m_Built || changed || turned || drawn != m_BuiltQuality || (eye - m_BuiltEye).Length() > radius * 0.002f ||
-        std::fabs(radius - m_BuiltRadius) > m_BuiltRadius * 0.02f ||
+        !m_Built || changed || turned || drawn != m_BuiltQuality || Painted() != m_BuiltPainted ||
+        (eye - m_BuiltEye).Length() > radius * 0.002f || std::fabs(radius - m_BuiltRadius) > m_BuiltRadius * 0.02f ||
         std::fabs(pixelsAtOne - m_BuiltPixels) > m_BuiltPixels * 0.1f || lighting.sun.Dot(m_BuiltSun) < kSameWay ||
         lighting.moon.Dot(m_BuiltMoon) < kSameWay || key.Dot(m_BuiltKey) < kSameWay ||
         std::fabs(lighting.moonShare - m_BuiltMoonShare) > m_BuiltMoonShare * 0.01f ||
@@ -997,6 +1174,10 @@ void SkyComponent::Build(const Deki::Vector3& eye, float radius, float pixelsAtO
     {
         float across = 0.0f;
         float up = 0.0f;
+        if (Painted())
+        {
+            return PaintedSkyAt(direction, lighting.sun);
+        }
         GridPlace(direction, toward, side, across, up);
         return m_Corners.Sample(across, up);
     };
@@ -1038,6 +1219,10 @@ void SkyComponent::Build(const Deki::Vector3& eye, float radius, float pixelsAtO
                 const float v = (up * (kTableHeight - 1) + 0.5f) / kTableHeight;
                 put(direction, radius, u, v, 0xFFFFFFFFu);
             }
+            else if (Painted())
+            {
+                put(direction, radius, 0.0f, 0.0f, Pack(PaintedSkyAt(direction, lighting.sun)));
+            }
             else
             {
                 put(direction, radius, 0.0f, 0.0f, m_Corners.At(column, row));
@@ -1076,9 +1261,11 @@ void SkyComponent::Build(const Deki::Vector3& eye, float radius, float pixelsAtO
         Deki::Vector3 b;
         Across(lighting.sun, a, b);
         const float spread = std::tan(kSunHalfAngle * sunSize);
-        const uint16_t centre =
-            put(lighting.sun, inside, 0.0f, kOwnColour, Pack(behind + ToDisplay(through, kSunDisk)));
-        const uint32_t edge = Pack(behind + ToDisplay(through * 0.7f, kSunDisk));
+        // Painted, it is one flat colour to its edge.
+        const uint32_t middle =
+            Painted() ? Pack(PaintedSunOf(lighting.sun)) : Pack(behind + ToDisplay(through, kSunDisk));
+        const uint16_t centre = put(lighting.sun, inside, 0.0f, kOwnColour, middle);
+        const uint32_t edge = Painted() ? middle : Pack(behind + ToDisplay(through * 0.7f, kSunDisk));
         for (int k = 0; k < kSunCorners; ++k)
         {
             const float angle = static_cast<float>(k) * 2.0f * kPi / static_cast<float>(kSunCorners);
@@ -1220,6 +1407,7 @@ void SkyComponent::Build(const Deki::Vector3& eye, float radius, float pixelsAtO
     m_BuiltStars = stars;
     m_BuiltExposure = light.exposure;
     m_BuiltQuality = drawn;
+    m_BuiltPainted = Painted();
 }
 
 }  // namespace DekiSky

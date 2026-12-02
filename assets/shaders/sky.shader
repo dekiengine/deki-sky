@@ -40,17 +40,12 @@ static const float kPi = 3.14159265;
 static const int kSteps = 24;
 static const float kDomeLift = 0.2;       // CloudLayer::kDomeLift
 static const float kDomeScale = 0.28;     // CloudLayer::kDomeScale
-static const float kCloudMetres = 1500.0; // CloudLayer::kHeightMetres
 static const float kLightRange = 16.0;    // CloudLayer::kLightRange
-static const float kFastestWind = 100.0;  // SkyComponent.cpp
-// The wind's speed in uColor's blue, as the map moves overhead.
-static const float kWindToMap = kFastestWind / kCloudMetres * kDomeScale / (1.0 + kDomeLift);
 static const float kLightReach = 0.03;    // how far towards the light the map is read again
 static const float kSilver = 0.6;         // how strongly cloud scatters light onwards (the silver lining)
 static const float kSilverFit = 1.55 * kSilver - 0.55 * kSilver * kSilver * kSilver;  // Schlick's k for it
 static const float kPowder = 0.6;         // how dark the edges turned to the light are
 static const float kChange = 0.2;         // CloudLayer::kChange: how much the clouds grow and shrink
-static const float kFastestChange = 0.2;  // CloudLayer::kFastestChange
 static const float kDetail = 6.0;         // how much finer the map is read to wear the edges
 
 // A place 0 to 1 in a table of `size` entries, from its first entry to its
@@ -207,7 +202,23 @@ float3 ToDisplay(float3 light)
 // One of the clouds' light texels (CloudLayer::LightTexels).
 float4 CloudLight(float texel)
 {
-    return uTexture4.Sample(uTexture4Sampler, float2((texel + 0.5) / 8.0, 0.5));
+    return uTexture4.Sample(uTexture4Sampler, float2((texel + 0.5) / 16.0, 0.5));
+}
+
+// A pair of places 0 to 1 kept in a light texel's 16 bits each
+// (CloudLayer::LightTexels): texel 5 how far the wind has moved the clouds,
+// 6 the finer read; on the clouds' clock, which keeps the day's pace.
+float2 CloudDrift(float texel)
+{
+    const float4 t = CloudLight(texel);
+    return float2(t.r * 65280.0 + t.g * 255.0, t.b * 65280.0 + t.a * 255.0) / 65535.0;
+}
+
+// How far the clouds have changed: ChangeAt's phase (texel 7).
+float CloudPhase()
+{
+    const float4 t = CloudLight(7.0);
+    return (t.r * 65280.0 + t.g * 255.0) / 65535.0 * 628.31853;  // CloudLayer::kPhaseRange
 }
 
 // How the clouds grow (up to 1) and shrink (down to -1) at map place `at`
@@ -245,7 +256,7 @@ float4 CloudsAt(float3 view, float3 look)
     // this direction, larger clouds read coarser, moved on by the wind.
     const float2 blows = uColor.rg * 2.0 - 1.0;
     const float2 still = view.xz * (kDomeScale * look.x / (max(view.y, 0.0) + kDomeLift));
-    const float2 here = still - blows * (uColor.b * uTime * kWindToMap);
+    const float2 here = still - CloudDrift(5.0);
     // How far apart neighbouring pixels read it, before any branch: the
     // reads after one take their detail from these.
     const float2 hereX = ddx(here);
@@ -292,20 +303,19 @@ float4 CloudsAt(float3 view, float3 look)
     }
     // The clouds form, grow and break up as time goes on, as fast as the
     // fifth light texel's alpha says.
-    shape += kChange * ChangeAt(here, uTime * CloudLight(4.0).a * kFastestChange);
+    shape += kChange * ChangeAt(here, CloudPhase());
     if (shape <= from && deck <= 0.0)
     {
         return float4(0.0, 0.0, 0.0, 0.0);
     }
     float density = saturate((shape - from) / span);
-    const float2 wind = blows * (uColor.b * kWindToMap);
     const float4 beamTexel = CloudLight(0.0);
     const float4 skyTexel = CloudLight(1.0);
     const float wearMost = skyTexel.a;
     if (wearMost > 0.0)
     {
         // The finer read drifts a little slower, so the edges it wears change.
-        const float fine = uTexture3.SampleGrad(uTexture3Sampler, (still - wind * (uTime * 0.85)) * kDetail + 0.37,
+        const float fine = uTexture3.SampleGrad(uTexture3Sampler, still * kDetail - CloudDrift(6.0) + 0.37,
                                                 hereX * kDetail, hereY * kDetail).r;
         const float wear = wearMost * (1.0 - fine);
         density = saturate((density - wear) / (1.0 - wear));

@@ -66,7 +66,7 @@ Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
 
 | Setting | What it does |
 |---|---|
-| Look | The look of the whole picture: Natural (a brighter sun, deeper shadows), Realistic (nothing added), Vivid (Natural with stronger colours), Anime (strong colours, clear air, deep shadows) or Cartoon (the strongest colours, hardly any haze, light all round). Natural and Realistic cost nothing to draw; the others colour every pixel. |
+| Look | The look of the whole picture: Natural (a brighter sun, deeper shadows), Realistic (nothing added), Vivid (Natural with stronger colours), Anime (strong colours, clear air, deep shadows), Cartoon (the strongest colours, hardly any haze, light all round) or Stylized (a painted sky, a flat sun and flat-shaded clouds, always drawn as Mobile). Natural and Realistic cost nothing to draw; the others colour every pixel. |
 | Quality | Mobile, Medium, High or Auto (below). |
 | Sun Size, Moon Size | The disks, times their real size. |
 | Stars | How many stars come out at night. They turn with the night and twinkle, more near the horizon. |
@@ -74,6 +74,7 @@ Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
 | Clouds | How much of the sky the clouds cover, 0 to 1. 0 draws none and costs nothing. |
 | Cloud Style | Cumulus, Broken, Overcast, Cirrus, Storm, Snow or Rain (a flat grey deck for steady rain with no thunder). |
 | Cloud Speed, Wind Direction | How fast and which way the wind moves them and their shadows. |
+| Wind Change | How far, in degrees, the wind may turn from Wind Direction: every minute or so it turns to a new way within this, at random, and blows harder or softer. 180 from any side, 0 a steady wind. The clouds, their shadows, the grass and the trees follow it; cirrus streaks keep lying along Wind Direction. |
 | Cloud Change | How fast they form, grow and break up as they drift. 0 keeps their shapes. |
 | Cloud Shadows, Cloud Shadow Size | Soft shadows the clouds cast on the ground, and about how wide one is, in metres. |
 | Lightning | How often lightning flashes in the clouds, lighting them and the scene. |
