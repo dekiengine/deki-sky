@@ -283,10 +283,10 @@ private:
     /// Makes the shade the clouds cast when they change, and lays it under
     /// the clouds this frame, along `key` (towards the key light); none
     /// unless `shades`.
-    void PlaceShade(bool shades, const Deki::Vector3& key, double cloudClock);
+    void PlaceShade(bool shades, const Deki::Vector3& key, double shapeClock);
     /// The clouds' clock, in seconds: real time, or the Time of Day's own
     /// at a 24-minute day's pace when that runs faster. Moves on by the
-    /// time since its last call.
+    /// time since its last call, and m_ShapeClock by the real time.
     double CloudSeconds();
     /// The wind at the clouds' clock `cloudClock`, and the clouds moved
     /// along it since the clock last moved them.
@@ -364,6 +364,10 @@ private:
     double m_GroundAt = -1.0;
     double m_WeatherStart = 0.0;
     double m_CloudClock = 0.0;
+    // The clock the clouds change shape by: real time only, however fast
+    // the day runs. Their shadows are made a few rows a frame, and shapes
+    // changing at a fast day's pace left them a different pattern each time.
+    double m_ShapeClock = 0.0;
     // The clouds' map was made for this seed; Cloud Seed -1's pick for this run.
     uint32_t m_CloudSeed = 0;
     uint32_t m_RunSeed = 0;

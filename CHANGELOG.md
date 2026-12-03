@@ -18,6 +18,12 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
   gusts across them).
 
 ### Fixed
+- **Cloud shadows no longer jump while the day runs fast**: the clouds
+  change shape by the real time only, and drift at the day's pace as
+  before. Their shadows are made a few rows a frame, and with the shapes
+  changing at a fast day's pace (72 times on the walk camera's L2) each
+  new map showed another pattern: the shadows jumped every few frames, and
+  once or twice more after the day slowed again.
 - **Cirrus no longer swings across the sky**: its streaks lie along Wind
   Direction, as high up the wind keeps its way, and drift with the wind
   from a place of their own (the clouds' light texel 8; the light image is

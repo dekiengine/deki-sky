@@ -551,8 +551,9 @@ double SkyComponent::CloudSeconds()
     // clock's Day Length, or a script running the day fast): each frame they
     // move on by the real time, or by the day's time a 60th of it (a
     // 24-minute day's pace) when that is more, so a day run fast sweeps
-    // them and their shadows along with the sun. A long pause (a breakpoint,
-    // a hitch) counts as a second; an hour set back, as no time.
+    // them and their shadows along with the sun. They change shape by the
+    // real time only (m_ShapeClock). A long pause (a breakpoint, a hitch)
+    // counts as a second; an hour set back, as no time.
     const uint64_t now = Deki::Time::GetTimeUs();
     const double real = m_CloudClockAtUs != 0 ? static_cast<double>(now - m_CloudClockAtUs) / 1e6 : 0.0;
     m_CloudClockAtUs = now;
@@ -572,6 +573,7 @@ double SkyComponent::CloudSeconds()
         m_CloudHour = time->hour;
     }
     m_CloudClock += std::max(std::min(real, 1.0), std::min(day, 600.0));
+    m_ShapeClock += std::min(real, 1.0);
     return m_CloudClock;
 }
 
@@ -635,7 +637,7 @@ bool SkyComponent::ProvideWind(Deki3D::Wind3D& out) const
     return true;
 }
 
-void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key, double cloudClock)
+void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key, double shapeClock)
 {
     if (!shades)
     {
@@ -648,7 +650,7 @@ void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key, double clou
     constexpr int kTexels = CloudLayer::kShadeSide * CloudLayer::kShadeSide;
     constexpr int kRowsAFrame = 16;
     const float rate = std::min(std::max(cloudChange, 0.0f), 1.0f) * CloudLayer::kFastestChange;
-    const float phase = static_cast<float>(std::fmod(cloudClock * rate, static_cast<double>(CloudLayer::kPhaseRange)));
+    const float phase = static_cast<float>(std::fmod(shapeClock * rate, static_cast<double>(CloudLayer::kPhaseRange)));
     const CloudLayer::Look look = ShownLook();
     const float cover = ShownCover();
     const bool differs = !(look == m_ShadeLook) || cover != m_ShadeCover;
@@ -702,7 +704,6 @@ void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key, double clou
     const float perMetre = CloudLayer::ShadePerMetre(m_ShadeLook, cloudShadowSize);
     const float skyPerMetre = CloudLayer::SkyPerMetre(m_ShadeLook);
     const float up = std::max(key.y, 0.1f);
-    (void)cloudClock;
     // As far across the map as the clouds overhead moved across theirs.
     const auto repeat = [](double v) { return static_cast<float>(v - std::floor(v)); };
     m_Shade.map = &m_ShadeTexture;
@@ -1043,8 +1044,9 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
         m_DeckColour = ToDisplay(CloudLayer::DeckRadiance(lit), lit.exposure);
         m_DeckCloses = CloudLayer::CoverOf(lit.look, lit.cover) * std::min(lit.look.deck, 1.0f);
         lit.change = std::min(std::max(cloudChange, 0.0f), 1.0f);
-        // Where the wind has taken them, and how far they have changed, on
-        // the clouds' clock: the shaders read these, as the shade does.
+        // Where the wind has taken them, on the clouds' clock, and how far
+        // they have changed, on the real one: the shaders read these, as the
+        // shade does.
         const auto repeat = [](double v) { return static_cast<float>(v - std::floor(v)); };
         lit.driftX = repeat(m_MovedX);
         lit.driftZ = repeat(m_MovedZ);
@@ -1052,7 +1054,7 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
         lit.fineZ = repeat(m_MovedZ * 0.85 * CloudLayer::kDetail);
         lit.streakX = static_cast<float>(m_StreakX);
         lit.streakZ = static_cast<float>(m_StreakZ);
-        lit.phase = static_cast<float>(std::fmod(cloudClock * lit.change * CloudLayer::kFastestChange,
+        lit.phase = static_cast<float>(std::fmod(m_ShapeClock * lit.change * CloudLayer::kFastestChange,
                                                  static_cast<double>(CloudLayer::kPhaseRange)) /
                                        CloudLayer::kPhaseRange);
         uint8_t texels[CloudLayer::kLightTexels * 4];
@@ -1064,7 +1066,7 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
                        Deki::TextureFilter::Point);
         }
     }
-    PlaceShade(cloudy && cloudShadows, key, cloudClock);
+    PlaceShade(cloudy && cloudShadows, key, m_ShapeClock);
     SetUpMaterials(drawn, cloudy);
     // A sky still being worked out comes in over the next frames, so a view
     // that draws only on a change keeps drawing until it is shown.
