@@ -6,6 +6,14 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **Fog**: Fog Distance, Fog Floor, Fog Height and Morning Fog lay a low
+  fog over the ground in the haze's colour, thickest at its floor and
+  round sunrise. Rain and snow thicken it.
+- **The Stylized look warms greens and steps the light**: lit and shaded
+  sides read apart with a soft step between, as painted.
+- **Painted Clouds**, a setting of the Stylized look (on by default, as
+  before): off, the clouds are lit as the other looks light them, soft,
+  round and shaded, over the painted sky. Both cost the same to draw.
 - **The clouds' map is kept**: made once, it is kept in the game's own
   files (`F:/clouds-<seed>-...bin`) and read back at the next start: on
   the RG40XX H 2 ms instead of half a second of every start.
@@ -18,12 +26,14 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
   gusts across them).
 
 ### Fixed
-- **Cloud shadows no longer jump while the day runs fast**: the clouds
-  change shape by the real time only, and drift at the day's pace as
-  before. Their shadows are made a few rows a frame, and with the shapes
-  changing at a fast day's pace (72 times on the walk camera's L2) each
-  new map showed another pattern: the shadows jumped every few frames, and
-  once or twice more after the day slowed again.
+- **Cloud shadows no longer jump while the day runs fast**, and the
+  clouds still form and fade with it: they change shape at a share of a
+  fast day's pace (15%: about 11 times real time on the walk camera's L2)
+  and drift at the day's pace as before. Their shadows are made more rows
+  a frame as the shapes change faster, up to 64, so each map is finished
+  before the clouds have moved on. Changing at the whole day's pace (72
+  times) each new map showed another pattern: the shadows jumped every few
+  frames, and once or twice more after the day slowed again.
 - **Cirrus no longer swings across the sky**: its streaks lie along Wind
   Direction, as high up the wind keeps its way, and drift with the wind
   from a place of their own (the clouds' light texel 8; the light image is

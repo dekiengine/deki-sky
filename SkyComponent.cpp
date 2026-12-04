@@ -496,14 +496,14 @@ void SkyComponent::WeatherGround()
 
 const SkyLookSettings& SettingsOf(SkyLook look)
 {
-    //                                       colour contrast haze  sun   ambient
+    //                                       colour contrast haze  sun   ambient yellow step
     static const SkyLookSettings kLooks[] = {
-        { 1.0f, 1.0f, 1.0f, 1.3f, 0.6f },      // Natural
-        { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },      // Realistic
-        { 1.45f, 1.18f, 1.6f, 1.25f, 0.62f },  // Anime
-        { 1.6f, 1.05f, 3.0f, 1.1f, 0.95f },    // Cartoon
-        { 1.25f, 1.1f, 1.2f, 1.2f, 0.7f },     // Vivid
-        { 1.15f, 1.06f, 1.8f, 0.9f, 1.3f },    // Stylized
+        { 1.0f, 1.0f, 1.0f, 1.3f, 0.6f, 0.0f, 0.0f },      // Natural
+        { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f },      // Realistic
+        { 1.45f, 1.18f, 1.6f, 1.25f, 0.62f, 0.0f, 0.0f },  // Anime
+        { 1.6f, 1.05f, 3.0f, 1.1f, 0.95f, 0.0f, 0.0f },    // Cartoon
+        { 1.25f, 1.1f, 1.2f, 1.2f, 0.7f, 0.0f, 0.0f },     // Vivid
+        { 1.0f, 1.08f, 1.8f, 1.05f, 1.05f, 0.12f, 0.7f },  // Stylized
     };
     const size_t index = static_cast<size_t>(look);
     return kLooks[index < sizeof(kLooks) / sizeof(kLooks[0]) ? index : 0];
@@ -514,7 +514,9 @@ bool SkyComponent::ProvideGrade(Deki3D::Grade3D& out) const
     const SkyLookSettings& settings = SettingsOf(look);
     out.saturation = settings.saturation;
     out.contrast = settings.contrast;
-    return !out.Neutral();
+    out.yellowing = settings.yellowing;
+    out.lightStep = settings.lightStep;
+    return !out.Neutral() || out.lightStep > 0.0f;
 }
 
 bool SkyComponent::ProvideWeather(Deki3D::Weather3D& out) const
@@ -551,14 +553,16 @@ double SkyComponent::CloudSeconds()
     // clock's Day Length, or a script running the day fast): each frame they
     // move on by the real time, or by the day's time a 60th of it (a
     // 24-minute day's pace) when that is more, so a day run fast sweeps
-    // them and their shadows along with the sun. They change shape by the
-    // real time only (m_ShapeClock). A long pause (a breakpoint, a hitch)
-    // counts as a second; an hour set back, as no time.
+    // them and their shadows along with the sun. They change shape
+    // (m_ShapeClock) by the real time, or by kShapeShare of the day's when
+    // that is more: a day run fast shows clouds forming and breaking up as
+    // in a time-lapse, a share only, so they do not boil. A long pause (a
+    // breakpoint, a hitch) counts as a second; an hour set back, as no time.
     const uint64_t now = Deki::Time::GetTimeUs();
     const double real = m_CloudClockAtUs != 0 ? static_cast<double>(now - m_CloudClockAtUs) / 1e6 : 0.0;
     m_CloudClockAtUs = now;
     constexpr double kUsualPace = 86400.0 / (24.0 * 60.0);  // the day's seconds a real one in a 24-minute day
-    double day = 0.0;
+    double dayTime = 0.0;
     if (const TimeOfDayComponent* time = TimeOf(GetOwner()))
     {
         if (m_CloudHour >= 0.0f)
@@ -568,12 +572,17 @@ double SkyComponent::CloudSeconds()
             {
                 moved += 24.0f;  // past midnight
             }
-            day = std::max(static_cast<double>(moved), 0.0) * 3600.0 / kUsualPace;
+            dayTime = std::max(static_cast<double>(moved), 0.0) * 3600.0 / kUsualPace;
         }
         m_CloudHour = time->hour;
     }
-    m_CloudClock += std::max(std::min(real, 1.0), std::min(day, 600.0));
-    m_ShapeClock += std::min(real, 1.0);
+    constexpr double kShapeShare = 0.15;
+    const double ran = std::min(real, 1.0);
+    const double day = std::min(dayTime, 600.0);
+    m_CloudClock += std::max(ran, day);
+    const double shaped = std::max(ran, day * kShapeShare);
+    m_ShapeClock += shaped;
+    m_ShapePace = ran > 1e-4 ? static_cast<float>(std::min(shaped / ran, 64.0)) : 1.0f;
     return m_CloudClock;
 }
 
@@ -648,7 +657,10 @@ void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key, double shap
     // shape or the weather changes, made again a few rows a frame into a
     // second map, which takes the first's place when done.
     constexpr int kTexels = CloudLayer::kShadeSide * CloudLayer::kShadeSide;
+    // While the shapes change faster than real time (a day run fast), more
+    // rows a frame, so the map shown is never far behind the clouds.
     constexpr int kRowsAFrame = 16;
+    const int rowsAFrame = std::min(kRowsAFrame * std::max(static_cast<int>(m_ShapePace * 0.5f), 1), 64);
     const float rate = std::min(std::max(cloudChange, 0.0f), 1.0f) * CloudLayer::kFastestChange;
     const float phase = static_cast<float>(std::fmod(shapeClock * rate, static_cast<double>(CloudLayer::kPhaseRange)));
     const CloudLayer::Look look = ShownLook();
@@ -677,8 +689,9 @@ void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key, double shap
             m_RowsLook = look;
             m_RowsCover = cover;
         }
-        m_Clouds.ShadeRows(m_RowsLook, m_RowsCover, m_ShadePhase, m_ShadeRow, kRowsAFrame, m_ShadeNext.Data());
-        m_ShadeRow += kRowsAFrame;
+        const int rows = std::min(rowsAFrame, CloudLayer::kShadeSide - m_ShadeRow);
+        m_Clouds.ShadeRows(m_RowsLook, m_RowsCover, m_ShadePhase, m_ShadeRow, rows, m_ShadeNext.Data());
+        m_ShadeRow += rows;
         if (m_ShadeRow >= CloudLayer::kShadeSide)
         {
             std::swap(m_ShadePixels, m_ShadeNext);
@@ -730,7 +743,7 @@ void SkyComponent::SetUpMesh(SkyQuality drawn, bool cloudy, const Lighting& ligh
     mesh->castShadows = false;
     const std::string& wanted =
         drawn == SkyQuality::High ? highShader.guid
-                                  : (cloudy ? (Painted() ? paintedCloudShader.guid : cloudShader.guid) : std::string());
+                                  : (cloudy ? (PaintedClouds() ? paintedCloudShader.guid : cloudShader.guid) : std::string());
     if (mesh->shader.guid != wanted)
     {
         mesh->shader.guid = wanted;
@@ -790,7 +803,7 @@ bool SkyComponent::ProvideCloudShade(Deki3D::CloudShade3D& out) const
 
 bool SkyComponent::ProvideHaze(Deki3D::Haze3D& out) const
 {
-    if (hazeDistance <= 0.0f)
+    if (hazeDistance <= 0.0f && fogDistance <= 0.0f)
     {
         return false;
     }
@@ -798,9 +811,26 @@ bool SkyComponent::ProvideHaze(Deki3D::Haze3D& out) const
     // Rain and snow fill the air: at their heaviest things are half hidden
     // six times nearer, and the horizon is lost in them.
     constexpr float kMist = 5.0f;
+    const float mist = 1.0f + kMist * std::max(ShownRain(), ShownSnow());
     // A look with clear air sees further.
-    out.density =
-        0.6931472f / (hazeDistance * SettingsOf(look).haze) * (1.0f + kMist * std::max(ShownRain(), ShownSnow()));
+    out.density = hazeDistance > 0.0f ? 0.6931472f / (hazeDistance * SettingsOf(look).haze) * mist : 0.0f;
+    if (fogDistance > 0.0f)
+    {
+        // Thickest from sunrise to the early morning, gone by mid morning.
+        float morning = 0.0f;
+        if (const TimeOfDayComponent* time = TimeOf(GetOwner()))
+        {
+            const auto rising = [](float from, float to, float v)
+            {
+                const float t = std::clamp((v - from) / (to - from), 0.0f, 1.0f);
+                return t * t * (3.0f - 2.0f * t);
+            };
+            morning = rising(4.0f, 6.0f, time->hour) * (1.0f - rising(7.5f, 10.5f, time->hour));
+        }
+        out.fogDensity = 0.6931472f / fogDistance * mist * (1.0f + (std::max(morningFog, 1.0f) - 1.0f) * morning);
+        out.fogFloor = fogFloor;
+        out.fogHeight = std::max(fogHeight, 1.0f);
+    }
     out.color = m_HazeAway;
     out.sunColor = m_HazeToward;
     out.toward = m_HazeKey;
@@ -947,7 +977,7 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
     const uint32_t seed = cloudSeed < 0 ? m_RunSeed : static_cast<uint32_t>(cloudSeed);
     const bool cloudy =
         ShownCover() > 0.0f && OnGpu(GetOwner()) &&
-        (drawn == SkyQuality::High || (Painted() ? paintedCloudShader : cloudShader).Get() != nullptr) &&
+        (drawn == SkyQuality::High || (PaintedClouds() ? paintedCloudShader : cloudShader).Get() != nullptr) &&
         m_Clouds.Make(seed);
     if (cloudy && seed != m_CloudSeed)
     {

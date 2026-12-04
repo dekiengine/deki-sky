@@ -40,7 +40,7 @@ enum class SkyLook : uint8_t
     Anime = 2,      // strong colours, a deep blue sky, clear air, bright light and deep shadows
     Cartoon = 3,    // the strongest colours, hardly any haze, light all round with soft shadows
     Vivid = 4,      // Natural with stronger colours and clearer air
-    Stylized = 5,   // a painted sky: colours picked by hand, a crisp sun and flat-shaded clouds; costs least to draw
+    Stylized = 5,   // a painted sky, a crisp sun, flat-shaded clouds, light and shade apart as painted, warm greens
 };
 
 /// What a look does to the picture and the light.
@@ -51,6 +51,8 @@ struct SkyLookSettings
     float haze;     // times as far as Haze Distance things are half hidden
     float sun;      // times the Time of Day's Sun Strength
     float ambient;  // times its Ambient Strength
+    float yellowing;  // Grade3D's: how far greens turn towards yellow
+    float lightStep;  // Grade3D's: 0 light falls off with the angle, 1 a soft step between lit and shade
 };
 
 /// `look`'s settings.
@@ -72,7 +74,8 @@ public:
         "gives. Realistic: nothing added, pale at a distance. Vivid: Natural with stronger colours and "
         "clearer air. Anime: strong colours, a deep sky, clear air and deep shadows. Cartoon: the strongest "
         "colours, hardly any haze and light all round. Stylized: a painted sky instead of the air's, a crisp sun "
-        "and flat-shaded clouds, drawn as Mobile whatever the Quality. The Time of Day's light follows it. "
+        "and flat-shaded clouds, drawn as Mobile whatever the Quality; lit sides and shaded sides apart with a "
+        "soft step between, as painted, and greens turned warm. The Time of Day's light follows it. "
         "Natural and Realistic cost nothing; the others colour every pixel on the GPU, about a twentieth of "
         "a frame on a small one.")
     DEKI_EXPORT
@@ -106,6 +109,30 @@ public:
     DEKI_EXPORT
     float hazeDistance = 1000.0f;
 
+    DEKI_TOOLTIP("Low fog lying over the ground, in the haze's colour: how far away, in metres, things are half "
+                 "hidden by it where it is thickest, at Fog Floor and below. Rain and snow thicken it. 0 for none. "
+                 "Drawn on the GPU.")
+    DEKI_RANGE(0, 100000)
+    DEKI_EXPORT
+    float fogDistance = 0.0f;
+
+    DEKI_TOOLTIP("The height in the world, in metres, where the fog is thickest: the water's, for a fog lying on a "
+                 "lake.")
+    DEKI_EXPORT
+    float fogFloor = 0.0f;
+
+    DEKI_TOOLTIP("How far above Fog Floor, in metres, the fog thins to a third: low for a fog that lies in the "
+                 "hollows, high for one that fills the valley.")
+    DEKI_RANGE(1, 10000)
+    DEKI_EXPORT
+    float fogHeight = 20.0f;
+
+    DEKI_TOOLTIP("How many times thicker the fog is round sunrise, as it lies after a cool night, thinning by mid "
+                 "morning. 1: the same all day. Needs a Time of Day.")
+    DEKI_RANGE(1, 10)
+    DEKI_EXPORT
+    float morningFog = 2.0f;
+
     DEKI_GROUP("Clouds")
     DEKI_TOOLTIP("How much of the sky the clouds cover: 0 a clear sky, 1 overcast. They are lit by the sun and the "
                  "moon, orange and pink at sunset, and pass in front of them. 0 draws no clouds and costs nothing.")
@@ -121,6 +148,13 @@ public:
                  "than Overcast, for steady rain with no thunder. Clouds sets how much of the sky they cover.")
     DEKI_EXPORT
     CloudStyle cloudStyle = CloudStyle::Cumulus;
+
+    DEKI_GROUP("Clouds")
+    DEKI_TOOLTIP("With the Stylized look, the clouds flat-shaded, as painted. Off, they are lit as the other looks "
+                 "light them: soft, round and shaded, over the painted sky. Both cost the same to draw.")
+    DEKI_VISIBLE_WHEN(look, Stylized)
+    DEKI_EXPORT
+    bool paintedClouds = true;
 
     DEKI_GROUP("Clouds")
     DEKI_TOOLTIP("The clouds cast soft shadows on the ground, drifting with the wind: the sun's light is held back "
@@ -223,6 +257,8 @@ public:
     SkyQuality DrawnQuality() const;
     /// The Stylized look: a painted sky (PaintedSky.h), not the air's.
     bool Painted() const { return look == SkyLook::Stylized; }
+    /// The clouds drawn flat-shaded, as painted (sky-clouds-painted.shader).
+    bool PaintedClouds() const { return Painted() && paintedClouds; }
 
     const Deki3D::Mesh3D* ProvideMesh() override;
     /// The dome round the eye, just inside the camera's far plane.
@@ -286,7 +322,8 @@ private:
     void PlaceShade(bool shades, const Deki::Vector3& key, double shapeClock);
     /// The clouds' clock, in seconds: real time, or the Time of Day's own
     /// at a 24-minute day's pace when that runs faster. Moves on by the
-    /// time since its last call, and m_ShapeClock by the real time.
+    /// time since its last call, and m_ShapeClock by the real time, or by a
+    /// share of the day's when that is more.
     double CloudSeconds();
     /// The wind at the clouds' clock `cloudClock`, and the clouds moved
     /// along it since the clock last moved them.
@@ -364,10 +401,12 @@ private:
     double m_GroundAt = -1.0;
     double m_WeatherStart = 0.0;
     double m_CloudClock = 0.0;
-    // The clock the clouds change shape by: real time only, however fast
-    // the day runs. Their shadows are made a few rows a frame, and shapes
-    // changing at a fast day's pace left them a different pattern each time.
+    // The clock the clouds change shape by: real time, or kShapeShare of the
+    // clouds' clock when the day runs faster; and how many times faster than
+    // real time it ran last frame, so their shadows are made in fewer frames
+    // and keep up.
     double m_ShapeClock = 0.0;
+    float m_ShapePace = 1.0f;
     // The clouds' map was made for this seed; Cloud Seed -1's pick for this run.
     uint32_t m_CloudSeed = 0;
     uint32_t m_RunSeed = 0;

@@ -73,6 +73,7 @@ Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
 | Haze Distance | How far away, in metres, things are half hidden by the air. 0 for none. |
 | Clouds | How much of the sky the clouds cover, 0 to 1. 0 draws none and costs nothing. |
 | Cloud Style | Cumulus, Broken, Overcast, Cirrus, Storm, Snow or Rain (a flat grey deck for steady rain with no thunder). |
+| Painted Clouds | With the Stylized look, flat-shaded clouds, as painted (on by default). Off, they are lit as the other looks light them: soft, round and shaded. Both cost the same. |
 | Cloud Speed, Wind Direction | How fast and which way the wind moves them and their shadows. |
 | Wind Change | How far, in degrees, the wind may turn from Wind Direction: every minute or so it turns to a new way within this, at random, and blows harder or softer. 180 from any side, 0 a steady wind. The clouds, their shadows, the grass and the trees follow it; cirrus streaks keep lying along Wind Direction. |
 | Cloud Change | How fast they form, grow and break up as they drift. 0 keeps their shapes. |
