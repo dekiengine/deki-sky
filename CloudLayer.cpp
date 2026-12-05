@@ -19,7 +19,7 @@ namespace
 // reading it back a few hundredths. Not in the editor, whose files are the
 // project's. kKeptVersion goes up whenever Make makes another map.
 constexpr uint32_t kKeptMagic = 0x504D4344u;  // "DCMP"
-constexpr uint32_t kKeptVersion = 1;
+constexpr uint32_t kKeptVersion = 2;
 
 void KeptPath(uint32_t seed, char* path, size_t room)
 {
@@ -118,8 +118,8 @@ constexpr float kGlowBrightness = 0.12f;
 
 // Each style's look (CloudLayer::Look), in CloudStyle's order.
 constexpr CloudLayer::Look kLooks[] = {
-    { 3.0f, 0.6f, 0.0f, 0.0f, 4.0f, 1.0f, 0.0f, 0.18f, 1.0f },    // Cumulus
-    { 3.5f, 0.45f, 0.0f, 0.0f, 3.5f, 1.2f, 0.3f, 0.18f, 1.0f },   // Broken
+    { 3.0f, 0.6f, 0.0f, 0.0f, 7.0f, 1.0f, 0.0f, 0.18f, 1.0f },    // Cumulus
+    { 3.5f, 0.45f, 0.0f, 0.0f, 5.0f, 1.2f, 0.3f, 0.18f, 1.0f },   // Broken
     { 2.0f, 0.2f, 0.0f, 0.6f, 3.0f, 1.25f, 0.5f, 0.18f, 1.0f },   // Overcast
     { 0.4f, 0.0f, 1.0f, 0.0f, 1.3f, 0.55f, 0.15f, 0.18f, 1.0f },  // Cirrus
     { 5.0f, 0.0f, 0.0f, 1.0f, 3.0f, 1.4f, 0.7f, 0.05f, 0.25f },   // Storm
@@ -186,6 +186,37 @@ float TilingBillows(float x, float y, int period, uint32_t seed)
     return 1.0f - std::min(std::sqrt(nearest), 1.0f);
 }
 
+float TilingDomes(float x, float y, int period, uint32_t seed, float smallest, float largest, float share)
+{
+    const int x0 = static_cast<int>(std::floor(x));
+    const int y0 = static_cast<int>(std::floor(y));
+    float highest = 0.0f;
+    for (int dy = -1; dy <= 1; ++dy)
+    {
+        for (int dx = -1; dx <= 1; ++dx)
+        {
+            const uint32_t h = CornerHash(x0 + dx, y0 + dy, period, seed);
+            // A second number for the cell: how large its dome is, and whether it has one.
+            const uint32_t h2 = Mix(h ^ 0x68E31DA4U);
+            if (static_cast<float>(h2 >> 16) / 65535.0f >= share)
+            {
+                continue;
+            }
+            const float px = static_cast<float>(x0 + dx) + static_cast<float>(h & 0xFFFFU) / 65536.0f;
+            const float py = static_cast<float>(y0 + dy) + static_cast<float>(h >> 16) / 65536.0f;
+            // Small domes are common, large ones few.
+            const float size = static_cast<float>(h2 & 0xFFFFU) / 65535.0f;
+            const float radius = smallest + (largest - smallest) * size * size;
+            const float away = ((px - x) * (px - x) + (py - y) * (py - y)) / (radius * radius);
+            if (away < 1.0f)
+            {
+                highest = std::max(highest, (1.0f - away) * radius / largest);
+            }
+        }
+    }
+    return highest;
+}
+
 bool CloudLayer::Make(uint32_t seed)
 {
     if (Made() && seed == m_Seed)
@@ -211,31 +242,35 @@ bool CloudLayer::Make(uint32_t seed)
     {
         return false;
     }
-    // Perlin-Worley: soft noise, bent a little where coarser noise falls (a
-    // domain warp) so the heaps curl, swelled out by packed round billows:
-    // remap(perlin, billows - 1, 1, 0, 1).
+    // Heaps: a few large domes, with smaller ones on them and beside them,
+    // and smaller ones again on those, as a cumulus is a pile of rounded
+    // towers. A smaller dome counts only as far as there is heap under it,
+    // so they gather into clouds with clear sky between and do not lie
+    // about as dots. All of it is bent a little (a domain warp) so no
+    // outline is a circle, and soft noise makes some heaps taller than
+    // others and keeps the clear sky in an order of its own: a growing
+    // cover spreads the clouds out from the heaps.
     for (int y = 0; y < kSide; ++y)
     {
         for (int x = 0; x < kSide; ++x)
         {
             const float u = static_cast<float>(x) / static_cast<float>(kSide);
             const float v = static_cast<float>(y) / static_cast<float>(kSide);
-            const float wu = u + TilingNoise(u * 4.0f, v * 4.0f, 4, 11u ^ s) * 0.03f;
-            const float wv = v + TilingNoise(u * 4.0f, v * 4.0f, 4, 23u ^ s) * 0.03f;
-            float perlin = 0.5f;
-            float weight = 0.5f;
-            int period = 6;
-            for (int octave = 0; octave < 5; ++octave)
-            {
-                perlin += weight * TilingNoise(wu * static_cast<float>(period), wv * static_cast<float>(period), period,
-                                               (101u + static_cast<uint32_t>(octave)) ^ s);
-                weight *= 0.5f;
-                period *= 2;
-            }
-            const float billows = 0.625f * TilingBillows(wu * 12.0f, wv * 12.0f, 12, 201u ^ s) +
-                                  0.25f * TilingBillows(wu * 24.0f, wv * 24.0f, 24, 202u ^ s) +
-                                  0.125f * TilingBillows(wu * 48.0f, wv * 48.0f, 48, 203u ^ s);
-            shape[static_cast<size_t>(y * kSide + x)] = (perlin - (billows - 1.0f)) / (2.0f - billows);
+            const float wu = u + TilingNoise(u * 6.0f, v * 6.0f, 6, 11u ^ s) * 0.03f +
+                             TilingNoise(u * 14.0f, v * 14.0f, 14, 12u ^ s) * 0.012f;
+            const float wv = v + TilingNoise(u * 6.0f, v * 6.0f, 6, 23u ^ s) * 0.03f +
+                             TilingNoise(u * 14.0f, v * 14.0f, 14, 24u ^ s) * 0.012f;
+            constexpr float kOnHeap = 1.6f;  // how soon a smaller dome counts in full
+            float heap = TilingDomes(wu * 6.0f, wv * 6.0f, 6, 301u ^ s, 0.25f, 0.62f, 0.75f);
+            heap += 0.45f * TilingDomes(wu * 13.0f, wv * 13.0f, 13, 302u ^ s, 0.3f, 0.75f, 1.0f) *
+                    std::min(heap * kOnHeap, 1.0f);
+            heap += 0.22f * TilingDomes(wu * 27.0f, wv * 27.0f, 27, 303u ^ s, 0.35f, 0.8f, 1.0f) *
+                    std::min(heap * kOnHeap, 1.0f);
+            heap += 0.1f * TilingDomes(wu * 55.0f, wv * 55.0f, 55, 304u ^ s, 0.4f, 0.85f, 1.0f) *
+                    std::min(heap * kOnHeap, 1.0f);
+            const float soft = 0.5f + 0.5f * TilingNoise(u * 4.0f, v * 4.0f, 4, 401u ^ s) +
+                               0.25f * TilingNoise(u * 8.0f, v * 8.0f, 8, 402u ^ s);
+            shape[static_cast<size_t>(y * kSide + x)] = heap * (0.6f + 0.8f * soft) + 0.12f * soft;
         }
     }
     // Each texel's rank among them all, so a cover is a threshold.
@@ -400,6 +435,19 @@ CloudLayer::Look CloudLayer::Thinned(const Look& look, float cover)
     out.deck *= ramp;
     out.moreCover *= ramp;
     return out;
+}
+
+float CloudLayer::ExposureToShow(const Light& light, float brightness)
+{
+    // As LightTexels lights cloud, in the sky's light and what the shaders
+    // make of the beam on a side turned neither to it nor from it, and as
+    // they tone map it: 1 - e^-(light times exposure).
+    constexpr float kGroundAlbedo = 0.3f;
+    constexpr float kBeamShare = 0.4f;
+    const Deki::Vector3 ground = (light.beam * std::max(light.toward.y, 0.0f) + light.sky) * kGroundAlbedo;
+    const float lit =
+        Luminance((light.sky + ground) * kSkyBrightness + light.beam * (kBeamBrightness * kBeamShare)) * light.look.lit;
+    return -std::log(1.0f - std::min(std::max(brightness, 0.0f), 0.97f)) / std::max(lit, 1e-9f);
 }
 
 float CloudLayer::CoverOf(const Look& look, float cover)

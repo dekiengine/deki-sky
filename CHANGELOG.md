@@ -5,7 +5,34 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
 
 ## Unreleased
 
+### Changed
+- **Clouds are heaps**: the clouds' map is made of domes, a few large
+  ones with smaller ones on them and smaller ones again on those, with
+  clear sky between. It was soft noise cut at a level, which gave flat
+  blots with threads between them. The kept map is made again once
+  (`F:/clouds-<seed>-512-2.bin`).
+- **Clouds have a lit side and a shaded base**: a heap's side turned to
+  the sun is white, the side turned from it and its middle grey-blue, and
+  low in the sky its top is lit and its base in shade. They were close
+  to one white all over. Their edges are firmer and wear into round
+  puffs. It costs what it did: three reads of the map where there is
+  cloud, one where the sky is clear.
+- **A painted night's clouds are as dark as the night**: under the
+  Stylized look with Painted Clouds off they were lit as the eye's
+  adjusting made them, white on a nearly black sky. They are a dark
+  blue-grey now, with the moon's light on the edges turned to it.
+- **The stars**: 1000 by default (400 before), most of them faint and a
+  few bright, a third along the Milky Way. Each is kept as a direction,
+  so turning them for the hour works out no angle: three times as many
+  cost about what 400 did.
+
 ### Added
+- **A glow round the moon** in the Stylized look's painted sky, wide and
+  faint with a brighter middle, by the moon's phase; the painted night is
+  a little lighter towards the horizon.
+- **`CloudLayer::ExposureToShow`**, **`TilingDomes`** and the
+  **`PaintedSky`** class (it replaces `PaintedSkyAt`): what does not
+  depend on where one looks is worked out once.
 - **Night Glow**, a component: shows its object's Mesh only in the dark.
   It fades in through the dusk and out at dawn by the scene's Time of
   Day (At Night and By Day, each 0 to 1), and by day a mesh at 0 is not

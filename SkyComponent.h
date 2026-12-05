@@ -101,7 +101,7 @@ public:
     DEKI_TOOLTIP("How many stars come out at night.")
     DEKI_RANGE(0, 4000)
     DEKI_EXPORT
-    int32_t stars = 400;
+    int32_t stars = 1000;
 
     DEKI_TOOLTIP("How far away, in metres, things are half hidden by the air, fading into the sky's colour at the "
                  "horizon, bluer by day, warmer towards a low sun, darker at night. 0 for none. Drawn on the GPU.")
@@ -434,8 +434,13 @@ private:
 
     struct Star
     {
-        float ascension, declination, brightness;
-        uint32_t tint;  // 0xAABBGGRR
+        // Where it is on the celestial sphere, as a direction: x towards
+        // right ascension 0 on the equator, y towards 6 hours, z towards the
+        // north pole.
+        Deki::Vector3 place;
+        Deki::Vector3 tint;
+        float brightness;
+        float rate;  // how fast it twinkles, in radians a second
     };
     Deki::Buffer<Star> m_Stars;
 

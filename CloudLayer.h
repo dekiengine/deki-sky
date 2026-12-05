@@ -10,21 +10,21 @@
 // but smear into streaks there. kDomeLift keeps most of that perspective
 // and stops the smear.
 //
-// The shape is Perlin-Worley noise, as Horizon Zero Dawn's clouds are made:
-// soft noise swelled out by packed round billows, so the clouds come in
-// heaps with cauliflower edges. Each texel holds how its shape ranks among
-// all of them (red), so the cloud cover is only a threshold: a cover of 0.3
-// keeps the top 30%. Green and blue hold the same, blurred a little and
+// The shape is heaps of domes: a few large ones, each with smaller ones on
+// it and beside it, and smaller ones again on those, as a cumulus is a pile
+// of rounded towers with clear sky between. Each texel holds how its shape
+// ranks among all of them (red), so the cloud cover is only a threshold: a
+// cover of 0.3 keeps the top 30%. Green and blue hold the same, blurred a little and
 // more: the shaders read them for how thick the cloud is round a place.
 // Alpha holds a second shape ranked the same way, long streaks for cirrus.
 //
 // The shaders wear the edges with the same map read finer (Horizon Zero
 // Dawn's erosion), drifting a little slower than the clouds so the edges
-// change as the wind carries them, and light each pixel towards the sun's
-// (or the moon's) place on the dome, from one more read of the map that way: the light that comes
-// through the cloud (Beer's law), brighter looking towards the light (the
-// silver lining), dark edges facing it (the powder effect), and the sky's
-// light, less where the cloud is thick.
+// change as the wind carries them, and light each pixel from one more read
+// of the map, towards the sun's (or the moon's) place on the dome: a
+// heap's side turned that way is in the beam, the side turned from it and
+// its middle are in its own shade, brighter looking towards the light (the
+// silver lining), and the sky's light, less under a heap.
 
 #include "Daylight.h"
 #include "DekiSkyAPI.h"
@@ -171,6 +171,11 @@ public:
     ///      (streakX, streakZ), as texel 5
     ///   9 to 15 unused
     static void LightTexels(const Light& light, uint8_t* out);
+    /// The exposure at which a cloud's side under `light`, turned neither
+    /// to the key light nor from it, shows `brightness` bright (0 to 1,
+    /// before sRGB): a painted sky's clouds are drawn by it, so they are as
+    /// dark as the night is painted.
+    static float ExposureToShow(const Light& light, float brightness);
     /// The light of a closed deck's underside under `light`, as the sky is
     /// drawn before tone mapping and exposure (give it to ToDisplay with
     /// the light's exposure): what rain and snow fade the distance into.
@@ -247,6 +252,13 @@ DEKI_SKY_API float TilingNoise(float x, float y, int period, uint32_t seed);
 /// Value noise on a lattice `across` by `down` cells that wraps, so it
 /// tiles: about 0 to 1. Long cells make streaks. Exposed for its test.
 DEKI_SKY_API float TilingStreaks(float x, float y, int across, int down, uint32_t seed);
+
+/// Domes on a lattice `period` cells a side that wraps: one in each cell
+/// with a `share` of the cells, from `smallest` to `largest` cells in radius,
+/// most of them small. How high the highest is over (x, y): 1 on top of one
+/// as large as they come, less on a smaller one and down its sides, 0 off
+/// them all. Exposed for its test.
+DEKI_SKY_API float TilingDomes(float x, float y, int period, uint32_t seed, float smallest, float largest, float share);
 
 /// Billows on a lattice `period` cells a side that wraps: one point in each
 /// cell, 1 on a point, falling to 0 a cell away from the nearest (inverted

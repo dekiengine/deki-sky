@@ -25,7 +25,11 @@ static const float kLightRange = 16.0;    // CloudLayer::kLightRange
 static const float kLightReach = 0.03;    // how far towards the light the map is read again
 static const float kSilver = 0.6;         // how strongly cloud scatters light onwards (the silver lining)
 static const float kSilverFit = 1.55 * kSilver - 0.55 * kSilver * kSilver * kSilver;  // Schlick's k for it
-static const float kPowder = 0.6;         // how dark the edges turned to the light are
+static const float kSlope = 1.6;          // how much a side turned to the light or away from it shows
+static const float kCore = 0.35;          // how much less of the beam the middle of a heap gets
+static const float kDeepest = 0.12;       // the share of the beam that reaches the darkest cloud
+static const float kShaded = 0.6;         // how much of the sky's light a heap keeps from its base
+static const float kBase = 0.6;           // how far a cloud low in the sky is read for its base, not its lit side
 static const float kChange = 0.2;         // CloudLayer::kChange: how much the clouds grow and shrink
 static const float kDetail = 6.0;         // how much finer the map is read to wear the edges
 
@@ -97,13 +101,13 @@ float ChangeAt(float2 at, float phase)
 // direction (CloudLayer.h) and drifts with the wind; a finer read of it
 // wears the edges. The style (the fourth light texel and the others'
 // alpha) says which shape, how large, how closed and how dark. Each pixel is lit
-// towards the sun's (or the moon's) place on the dome, from one more read of
-// the map that way: the light that gets through the cloud on its way
-// (Beer's law, and a share that gets deeper by scattering many times),
-// brighter looking towards the light (Henyey-Greenstein: the silver lining)
-// and the edges turned to it darker (the powder effect). Looking away from
-// the light the eye sees the side it lights, so the light goes less deep.
-// The sky and the ground light the rest, a little less where it is thick.
+// from one more read of the map, towards the sun's (or the moon's) place on
+// the dome: the side of a heap turned that way is in its beam, the side
+// turned from it and its middle are in its own shade, as a hill's slopes are
+// lit, and it is brighter looking towards the light (Henyey-Greenstein: the
+// silver lining). Low in the sky a heap is seen from the side, so its top
+// is lit and its base is in shade. The sky and the ground light the rest,
+// less under a heap and behind one.
 float4 CloudsAt(float3 view, float3 look)
 {
     if (uColor.a <= 0.0)
@@ -176,37 +180,44 @@ float4 CloudsAt(float3 view, float3 look)
     const float wearMost = skyTexel.a;
     if (wearMost > 0.0)
     {
-        // The finer read drifts a little slower, so the edges it wears change.
+        // The finer read drifts a little slower, so the edges it wears
+        // change. The map's soft shape (b): the edges come out in round
+        // puffs, where its sharp one (r) cut them into flakes.
         const float fine = uTexture3.SampleGrad(uTexture3Sampler, still * kDetail - CloudDrift(6.0) + 0.37,
-                                                hereX * kDetail, hereY * kDetail).r;
+                                                hereX * kDetail, hereY * kDetail).b;
         const float wear = wearMost * (1.0 - fine);
         density = saturate((density - wear) / (1.0 - wear));
     }
     const float3 key = normalize(CloudLight(2.0).rgb * 2.0 - 1.0);
-    // Towards the key light's place on the dome.
+    // Which way the map is read again: towards the key light's place on the
+    // dome and, for a cloud low in the sky, towards the top of the sky. Low
+    // down the eye sees a heap from the side, its base towards the horizon
+    // and its top towards the top of the sky: cloud that way is over this
+    // pixel, which is then the heap's shaded base.
     const float2 way = key.xz / max(key.y + kDomeLift, 0.05) - view.xz / (view.y + kDomeLift);
-    const float2 reach = way * (kLightReach / max(length(way), 1e-4));
-    const float ahead = uTexture3.SampleGrad(uTexture3Sampler, here + reach, hereX, hereY).g;
-    // A low light crosses more of the cloud on its way: only the edges
-    // and sides turned to it catch it, the rest stays grey.
+    const float2 toLight = way / max(length(way), 1e-4);
+    const float2 toTop = view.xz / -max(length(view.xz), 1e-4);
+    const float2 aim = lerp(toLight, toTop, kBase * saturate(1.0 - view.y * 1.6));
+    const float2 reach = aim * (kLightReach / max(length(aim), 1e-4));
+    const float ahead = saturate((uTexture3.SampleGrad(uTexture3Sampler, here + reach, hereX, hereY).g - from) / span);
+    const float body = saturate((map.g - from) / span);
+    const float thick = saturate((map.b - from) / span);
+    // A heap's side turned that way is in the beam, the side turned from it
+    // and its middle are not: the cloud's slope that way, as a hill's is
+    // lit. A low light crosses more of the cloud on its way, so only the
+    // edges and sides turned to it catch it and the rest stays grey; thin
+    // cloud, cirrus, lets the beam through and is lit all over.
     const float slant = 1.0 / sqrt(max(key.y, 0.1));
-    const float depth = beamTexel.a * 8.0 * slant * (density * 0.5 + saturate((ahead - from) / span) + deck);
+    const float stops = saturate(beamTexel.a * 2.6667);
+    const float turned = saturate(0.5 + (kSlope * (body - ahead) - kCore * thick) * slant * stops - 0.5 * deck);
+    const float lit = kDeepest + (1.0 - kDeepest) * turned * turned * (3.0 - 2.0 * turned);
     const float cosAngle = dot(view, key);
-    // Low in the sky, looking away from the light, the eye sees the sides
-    // it lights; overhead it sees the bases, whichever way.
-    const float front = 0.3 + 0.7 * saturate(view.y * 2.5);
-    const float seen = depth * (front + (1.0 - front) * saturate(cosAngle * 0.5 + 0.5));
-    // One exp for both: e^-seen is the quarter's fourth power.
-    const float quarter = exp(-seen * 0.25);
-    const float through = max(quarter * quarter * quarter * quarter, 0.3 * quarter);
-    const float powder = 1.0 - exp(-2.0 * (depth + 0.3));
-    const float lit = through * (1.0 - kPowder * 0.5 * (1.0 - cosAngle) * (1.0 - powder));
     // Schlick's fit of Henyey-Greenstein, without its pow.
     const float onwards = 1.0 - kSilverFit * cosAngle;
     const float phase = 0.5 + 0.5 * (1.0 - kSilverFit * kSilverFit) / (onwards * onwards);
-    const float thick = saturate((map.b - from) / span);
-    // Thick cloud gets less of the sky's light; a closed deck more so.
-    const float shade = 1.0 - (0.2 + 0.3 * deck) * thick;
+    // A heap keeps the sky's light from its base and from what lies behind
+    // it; a closed deck more so.
+    const float shade = 1.0 - saturate((kShaded * stops + 0.3 * deck) * saturate(0.75 * thick + 0.6 * ahead));
     const float3 light = beamTexel.rgb * beamTexel.rgb * (kLightRange * lit * phase) +
                          skyTexel.rgb * skyTexel.rgb * (kLightRange * shade);
     // Thin cloud lets the sky through, a deck closes over it, and it thins

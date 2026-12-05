@@ -1,5 +1,7 @@
 #include "PaintedSky.h"
 
+#include "Daylight.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -21,7 +23,7 @@ struct Key
 
 // From night to noon. Between two keys the colours ease from one to the next.
 const Key kKeys[] = {
-    { -0.30f, { 0.02f, 0.04f, 0.11f }, { 0.05f, 0.08f, 0.19f }, { 0.04f, 0.07f, 0.17f }, { 0.0f, 0.0f, 0.0f } },
+    { -0.30f, { 0.02f, 0.04f, 0.11f }, { 0.07f, 0.11f, 0.24f }, { 0.06f, 0.10f, 0.22f }, { 0.0f, 0.0f, 0.0f } },
     { -0.12f, { 0.07f, 0.10f, 0.28f }, { 0.40f, 0.26f, 0.42f }, { 0.12f, 0.14f, 0.32f }, { 0.30f, 0.12f, 0.22f } },
     { -0.02f, { 0.20f, 0.26f, 0.56f }, { 0.98f, 0.52f, 0.32f }, { 0.52f, 0.44f, 0.66f }, { 0.55f, 0.24f, 0.10f } },
     { 0.10f, { 0.33f, 0.53f, 0.82f }, { 1.00f, 0.80f, 0.55f }, { 0.62f, 0.74f, 0.92f }, { 0.42f, 0.28f, 0.12f } },
@@ -58,21 +60,37 @@ Key KeyAt(float sunHeight)
     return kKeys[kKeyCount - 1];
 }
 
+// The glow round a full moon, well up, at night.
+const Deki::Vector3 kMoonGlow(0.10f, 0.14f, 0.22f);
+
 }  // namespace
 
-Deki::Vector3 PaintedSkyAt(const Deki::Vector3& direction, const Deki::Vector3& sun)
+PaintedSky::PaintedSky(const Deki::Vector3& sun, const Deki::Vector3& moon, float moonLight)
+    : m_Sun(sun),
+      m_Moon(moon),
+      m_SunLevel(std::sqrt(sun.x * sun.x + sun.z * sun.z))
 {
     const Key key = KeyAt(sun.y);
+    m_Zenith = key.zenith;
+    m_Toward = key.toward;
+    m_Away = key.away;
+    m_Glow = key.glow;
+    // The moon's glow comes in with the night and goes as the moon sets.
+    const float risen = std::min(std::max((moon.y + 0.1f) / 0.15f, 0.0f), 1.0f);
+    m_MoonGlow = kMoonGlow * (NightAt(sun.y) * std::min(std::max(moonLight, 0.0f), 1.0f) * risen);
+}
+
+Deki::Vector3 PaintedSky::At(const Deki::Vector3& direction) const
+{
     // Towards the sun round the horizon, 0 away to 1 towards it, gathered
     // close to it so the warm colours stay on its side.
     const float level = std::sqrt(direction.x * direction.x + direction.z * direction.z);
-    const float sunLevel = std::sqrt(sun.x * sun.x + sun.z * sun.z);
     float facing = 0.5f;
-    if (level > 1e-4f && sunLevel > 1e-4f)
+    if (level > 1e-4f && m_SunLevel > 1e-4f)
     {
-        facing = (direction.x * sun.x + direction.z * sun.z) / (level * sunLevel) * 0.5f + 0.5f;
+        facing = (direction.x * m_Sun.x + direction.z * m_Sun.z) / (level * m_SunLevel) * 0.5f + 0.5f;
     }
-    const Deki::Vector3 horizon = Mix(key.away, key.toward, facing * facing * facing);
+    const Deki::Vector3 horizon = Mix(m_Away, m_Toward, facing * facing * facing);
     Deki::Vector3 colour;
     if (direction.y >= 0.0f)
     {
@@ -80,7 +98,7 @@ Deki::Vector3 PaintedSkyAt(const Deki::Vector3& direction, const Deki::Vector3& 
         // up.
         const float below = 1.0f - direction.y;
         const float up = 1.0f - below * below * below;
-        colour = Mix(horizon, key.zenith, up);
+        colour = Mix(horizon, m_Zenith, up);
     }
     else
     {
@@ -88,10 +106,19 @@ Deki::Vector3 PaintedSkyAt(const Deki::Vector3& direction, const Deki::Vector3& 
         colour = horizon * (1.0f - 0.25f * std::min(-direction.y * 3.0f, 1.0f));
     }
     // The glow round the sun: a wide soft one and a tighter bright one.
-    const float toSun = std::max(direction.Dot(sun), 0.0f);
+    const float toSun = std::max(direction.Dot(m_Sun), 0.0f);
     const float toSun4 = toSun * toSun * toSun * toSun;
     const float toSun16 = toSun4 * toSun4 * toSun4 * toSun4;
-    colour = colour + key.glow * (toSun4 * 0.4f + toSun16 * 0.6f);
+    colour = colour + m_Glow * (toSun4 * 0.4f + toSun16 * 0.6f);
+    // And round the moon at night: the haze it lights, wide and faint, and
+    // brighter close to it.
+    if (m_MoonGlow.x > 0.0f)
+    {
+        const float toMoon = std::max(direction.Dot(m_Moon), 0.0f);
+        const float toMoon8 = toMoon * toMoon * toMoon * toMoon * toMoon * toMoon * toMoon * toMoon;
+        const float toMoon64 = toMoon8 * toMoon8 * toMoon8 * toMoon8 * toMoon8 * toMoon8 * toMoon8 * toMoon8;
+        colour = colour + m_MoonGlow * (toMoon8 * 0.35f + toMoon64 * 0.65f);
+    }
     return Deki::Vector3(std::min(colour.x, 1.0f), std::min(colour.y, 1.0f), std::min(colour.z, 1.0f));
 }
 

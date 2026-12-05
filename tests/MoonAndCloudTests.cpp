@@ -3,9 +3,12 @@
 // gives about a tenth of a full one's light; the clouds' noise, billows
 // and streaks tile, a cover is the share of the sky they cover, a high sun
 // lights them white and a low one orange, the styles close the deck or
-// turn to wisps, and the map knows how thick they are round a place.
+// turn to wisps, the map knows how thick they are round a place and its
+// clouds are heaps with clear sky between; a painted night is dark, with a
+// glow round the moon, and its clouds are drawn as dark as it is.
 
 #include "CloudLayer.h"
+#include "PaintedSky.h"
 #include "SunPath.h"
 
 #include <gtest/gtest.h>
@@ -86,8 +89,106 @@ TEST(Clouds, TheNoiseTiles)
             EXPECT_NEAR(DekiSky::TilingBillows(x, y, 4, 7u), DekiSky::TilingBillows(x + 4.0f, y - 4.0f, 4, 7u), 1e-5f);
             EXPECT_NEAR(DekiSky::TilingStreaks(x, y, 2, 8, 7u), DekiSky::TilingStreaks(x + 2.0f, y - 8.0f, 2, 8, 7u),
                         1e-5f);
+            EXPECT_NEAR(DekiSky::TilingDomes(x, y, 4, 7u, 0.3f, 0.7f, 1.0f),
+                        DekiSky::TilingDomes(x + 4.0f, y - 4.0f, 4, 7u, 0.3f, 0.7f, 1.0f), 1e-5f);
         }
     }
+}
+
+TEST(Clouds, DomesLeaveClearSkyBetweenThem)
+{
+    // Small domes, one in every cell: some of the lattice is on a dome, more
+    // of it is not, and no dome is higher than the largest. With a share of
+    // the cells left empty there is less on a dome; with none, nothing.
+    const auto onDomes = [](float share)
+    {
+        int on = 0;
+        for (int y = 0; y < 80; ++y)
+        {
+            for (int x = 0; x < 80; ++x)
+            {
+                const float height = DekiSky::TilingDomes(static_cast<float>(x) * 0.1f, static_cast<float>(y) * 0.1f, 8,
+                                                          3u, 0.2f, 0.45f, share);
+                EXPECT_GE(height, 0.0f);
+                EXPECT_LE(height, 1.0f);
+                on += height > 0.0f ? 1 : 0;
+            }
+        }
+        return on;
+    };
+    const int all = onDomes(1.0f);
+    EXPECT_GT(all, 400);
+    EXPECT_LT(all, 3200);
+    EXPECT_LT(onDomes(0.5f), all);
+    EXPECT_EQ(onDomes(0.0f), 0);
+}
+
+TEST(Clouds, TheMapsCloudsAreHeapsNotThreads)
+{
+    // With a third of the sky clouded, a texel of cloud has cloud nearly all
+    // round it: heaps are wide. A map of thin threads and specks would have
+    // most of its cloud on an edge.
+    const std::unique_ptr<DekiSky::CloudLayer> layer = std::make_unique<DekiSky::CloudLayer>();
+    ASSERT_TRUE(layer->Make());
+    constexpr float kFrom = 1.0f - 0.35f;
+    int cloud = 0;
+    int inside = 0;
+    for (int y = 0; y < DekiSky::CloudLayer::kSide; ++y)
+    {
+        for (int x = 0; x < DekiSky::CloudLayer::kSide; ++x)
+        {
+            if (layer->RankAt(x, y) <= kFrom)
+            {
+                continue;
+            }
+            ++cloud;
+            const bool all = layer->RankAt(x - 3, y) > kFrom && layer->RankAt(x + 3, y) > kFrom &&
+                             layer->RankAt(x, y - 3) > kFrom && layer->RankAt(x, y + 3) > kFrom;
+            inside += all ? 1 : 0;
+        }
+    }
+    ASSERT_GT(cloud, 1000);
+    EXPECT_GT(static_cast<float>(inside) / static_cast<float>(cloud), 0.8f);
+}
+
+TEST(Clouds, APaintedNightsCloudsAreDrawnAsDarkAsAsked)
+{
+    DekiSky::CloudLayer::Light light;
+    light.beam = Deki::Vector3(0.004f, 0.004f, 0.004f);
+    light.sky = Deki::Vector3(0.0002f, 0.0004f, 0.0008f);
+    const float dim = DekiSky::CloudLayer::ExposureToShow(light, 0.02f);
+    const float bright = DekiSky::CloudLayer::ExposureToShow(light, 0.2f);
+    EXPECT_GT(dim, 0.0f);
+    EXPECT_GT(bright, dim * 5.0f);
+    // Half the light needs twice the exposure.
+    DekiSky::CloudLayer::Light half = light;
+    half.beam = light.beam * 0.5f;
+    half.sky = light.sky * 0.5f;
+    EXPECT_NEAR(DekiSky::CloudLayer::ExposureToShow(half, 0.02f), dim * 2.0f, dim * 0.01f);
+}
+
+TEST(PaintedSky, TheNightIsDarkBlueWithAGlowRoundTheMoon)
+{
+    const Deki::Vector3 sun = Deki::Vector3(0.5f, -0.6f, 0.62f).Normalized();
+    const Deki::Vector3 moon = Deki::Vector3(-0.5f, 0.6f, -0.62f).Normalized();
+    const Deki::Vector3 away = Deki::Vector3(0.5f, 0.6f, 0.62f).Normalized();
+    const DekiSky::PaintedSky night(sun, moon, 1.0f);
+    const Deki::Vector3 overhead = night.At(Deki::Vector3(0.0f, 1.0f, 0.0f));
+    EXPECT_LT(overhead.x + overhead.y + overhead.z, 0.4f);
+    EXPECT_GT(overhead.z, overhead.x * 2.0f);
+    // Brighter at the moon than as far up the other side, and bluer than red.
+    const Deki::Vector3 atMoon = night.At(moon);
+    const Deki::Vector3 elsewhere = night.At(away);
+    EXPECT_GT(atMoon.z, elsewhere.z + 0.1f);
+    EXPECT_GT(atMoon.z, atMoon.x);
+    // A new moon has no glow, and neither has the moon by day.
+    const DekiSky::PaintedSky moonless(sun, moon, 0.0f);
+    EXPECT_NEAR(moonless.At(moon).z, moonless.At(away).z, 0.02f);
+    const Deki::Vector3 highSun = Deki::Vector3(0.3f, 0.8f, 0.5f).Normalized();
+    const Deki::Vector3 dayMoon = Deki::Vector3(-0.6f, 0.5f, -0.6f).Normalized();
+    const DekiSky::PaintedSky day(highSun, dayMoon, 1.0f);
+    const DekiSky::PaintedSky dayMoonless(highSun, dayMoon, 0.0f);
+    EXPECT_NEAR(day.At(dayMoon).z, dayMoonless.At(dayMoon).z, 1e-4f);
 }
 
 /// The share of the map that is cloud with `cover`.

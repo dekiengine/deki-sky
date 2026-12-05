@@ -63,6 +63,12 @@ constexpr int kSunCorners = 12;
 // The moon's disk: rings of corners, enough to show its phase.
 constexpr int kMoonRings = 4;
 constexpr int kMoonCorners = 16;
+// A painted sky's clouds, in the sky's light alone: this many times as
+// bright as the sky overhead, and this much more, as they show.
+constexpr float kPaintedCloudLift = 2.2f;
+constexpr float kPaintedCloudFloor = 0.05f;
+// The colour of moonlight on a painted sky's clouds, as bright as white.
+const Deki::Vector3 kPaintedMoonlight(0.72f, 1.0f, 1.85f);
 // How often twinkling stars change, in milliseconds.
 constexpr uint32_t kTwinkleMs = 120;
 // How bright the sun's disk is drawn, through the air.
@@ -83,13 +89,6 @@ uint32_t Pack(const Deki::Vector3& c, uint8_t alpha = 255)
     const auto one = [](float v)
     { return static_cast<uint32_t>(std::lround(std::min(std::max(v, 0.0f), 1.0f) * 255.0f)); };
     return one(c.x) | one(c.y) << 8 | one(c.z) << 16 | static_cast<uint32_t>(alpha) << 24;
-}
-
-Deki::Vector3 Unpack(uint32_t c)
-{
-    return Deki::Vector3(static_cast<float>(c & 0xFF), static_cast<float>((c >> 8) & 0xFF),
-                         static_cast<float>((c >> 16) & 0xFF)) *
-           (1.0f / 255.0f);
 }
 
 /// The object's turn in the world, as a matrix: its rotation, nothing else.
@@ -901,18 +900,40 @@ void SkyComponent::MakeStars()
     {
         return;
     }
+    // A third of them lie along the Milky Way: a band round the sky, tilted
+    // 63 degrees to the celestial equator, of faint stars close together.
+    constexpr float kInBand = 0.35f;
+    constexpr float kBandWidth = 0.3f;
+    const float bandTilt = 62.9f * kDegrees;
     for (int32_t i = 0; i < count; ++i)
     {
-        const uint32_t seed = static_cast<uint32_t>(i) * 4u;
+        const uint32_t seed = static_cast<uint32_t>(i) * 8u;
         Star& star = m_Stars[static_cast<size_t>(i)];
-        // Even over the sphere; mostly faint, a few bright.
-        star.ascension = Hash(seed) * 2.0f * kPi;
-        star.declination = std::asin(Hash(seed + 1) * 2.0f - 1.0f);
+        const float round = Hash(seed) * 2.0f * kPi;
+        const bool inBand = Hash(seed + 4) < kInBand;
+        if (inBand)
+        {
+            // Close to the band's middle most of all.
+            const float off = (Hash(seed + 1) + Hash(seed + 5) - 1.0f) * kBandWidth;
+            const Deki::Vector3 along(std::cos(off) * std::cos(round), std::cos(off) * std::sin(round), std::sin(off));
+            star.place = Deki::Vector3(along.x, along.y * std::cos(bandTilt) - along.z * std::sin(bandTilt),
+                                       along.y * std::sin(bandTilt) + along.z * std::cos(bandTilt));
+        }
+        else
+        {
+            // Even over the sphere.
+            const float high = Hash(seed + 1) * 2.0f - 1.0f;
+            const float level = std::sqrt(std::max(1.0f - high * high, 0.0f));
+            star.place = Deki::Vector3(level * std::cos(round), level * std::sin(round), high);
+        }
+        // Mostly faint, a few bright, as the stars are: each step fainter
+        // has several times as many.
         const float b = Hash(seed + 2);
-        star.brightness = 0.15f + 0.85f * b * b * b * b;
+        star.brightness = (0.1f + 0.9f * b * b * b * b * b) * (inBand ? 0.7f : 1.0f);
         // From blue-white to a warm yellow.
         const float warm = Hash(seed + 3);
-        star.tint = Pack(Deki::Vector3(0.80f, 0.86f, 1.0f) * (1.0f - warm) + Deki::Vector3(1.0f, 0.90f, 0.72f) * warm);
+        star.tint = Deki::Vector3(0.80f, 0.86f, 1.0f) * (1.0f - warm) + Deki::Vector3(1.0f, 0.90f, 0.72f) * warm;
+        star.rate = 3.0f + 4.0f * Hash(seed + 6);
     }
 }
 
@@ -945,6 +966,7 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
     const Atmosphere& air = EarthAtmosphere();
     const Lighting lighting = Look();
     const Daylight light = DaylightAt(air, lighting.sun, lighting.moon, lighting.settings);
+    const PaintedSky painted(lighting.sun, lighting.moon, lighting.settings.moonBrightness);
     // The key light the grid turns with: the sun, or the moon once the sun
     // is well down and the moon gives any light.
     const bool moonKey = lighting.sun.y < -0.2f && lighting.moonShare > 1e-6f;
@@ -1070,6 +1092,21 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
         lit.exposure = light.exposure;
         lit.cover = ShownCover();
         lit.look = ShownLook();
+        if (Painted())
+        {
+            // A painted night is as dark as it is painted, however far the
+            // eye has adjusted to it: lit as brightly as that, the clouds
+            // were white on a black sky. They show a few times as bright as
+            // the sky overhead: white by day, a dark blue-grey at night with
+            // the moon on their edges. Moonlight looks blue to an eye
+            // adjusted to the dark, as the painted night is.
+            lit.beam = lit.beam + (kPaintedMoonlight * Luminance(lit.beam) - lit.beam) * light.night;
+            lit.sky = lit.sky + (kPaintedMoonlight * Luminance(lit.sky) - lit.sky) * light.night;
+            const Deki::Vector3 overhead = painted.At(Deki::Vector3(0.0f, 1.0f, 0.0f));
+            const float shown = std::min(Luminance(overhead) * kPaintedCloudLift + kPaintedCloudFloor, 1.0f);
+            const float linear = shown <= 0.04045f ? shown / 12.92f : std::pow((shown + 0.055f) / 1.055f, 2.4f);
+            lit.exposure = std::min(lit.exposure, CloudLayer::ExposureToShow(lit, linear));
+        }
         lit.flash = Flash();
         m_DeckColour = ToDisplay(CloudLayer::DeckRadiance(lit), lit.exposure);
         m_DeckCloses = CloudLayer::CoverOf(lit.look, lit.cover) * std::min(lit.look.deck, 1.0f);
@@ -1113,8 +1150,8 @@ void SkyComponent::Prepare(const Deki::Vector3& eye, float radius, float pixelsA
     const float horizon = UpOf(2.0f * kDegrees);
     if (Painted())
     {
-        m_HazeAway = PaintedSkyAt(GridDirection(1.0f, horizon, toward, side), lighting.sun);
-        m_HazeToward = PaintedSkyAt(GridDirection(0.0f, horizon, toward, side), lighting.sun);
+        m_HazeAway = painted.At(GridDirection(1.0f, horizon, toward, side));
+        m_HazeToward = painted.At(GridDirection(0.0f, horizon, toward, side));
     }
     else
     {
@@ -1202,13 +1239,14 @@ void SkyComponent::Build(const Deki::Vector3& eye, float radius, float pixelsAtO
     Deki::Vector3 toward;
     Deki::Vector3 side;
     SunFrame(key, toward, side);
+    const PaintedSky painted(lighting.sun, lighting.moon, lighting.settings.moonBrightness);
     const auto skyAt = [&](const Deki::Vector3& direction)
     {
         float across = 0.0f;
         float up = 0.0f;
         if (Painted())
         {
-            return PaintedSkyAt(direction, lighting.sun);
+            return painted.At(direction);
         }
         GridPlace(direction, toward, side, across, up);
         return m_Corners.Sample(across, up);
@@ -1253,7 +1291,7 @@ void SkyComponent::Build(const Deki::Vector3& eye, float radius, float pixelsAtO
             }
             else if (Painted())
             {
-                put(direction, radius, 0.0f, 0.0f, Pack(PaintedSkyAt(direction, lighting.sun)));
+                put(direction, radius, 0.0f, 0.0f, Pack(painted.At(direction)));
             }
             else
             {
@@ -1373,23 +1411,34 @@ void SkyComponent::Build(const Deki::Vector3& eye, float radius, float pixelsAtO
 
     // The stars, on the celestial sphere turned for the time, each a square
     // a pixel or two across facing the eye. They twinkle, more near the
-    // horizon, where their light crosses more air.
+    // horizon, where their light crosses more air. Each is kept as a
+    // direction, so turning the sphere is a few products a star and no
+    // angle is worked out: PlaceInSky and DirectionOf, for a direction.
     const float pixel = pixelsAtOne > 0.0f ? 1.0f / pixelsAtOne : 0.002f;
     const float seconds = static_cast<float>(m_BuiltAtMs % 100000u) / 1000.0f;
+    const float cosTurn = std::cos(lighting.starAngle);
+    const float sinTurn = std::sin(lighting.starAngle);
+    const float cosLatitude = std::cos(lighting.latitude);
+    const float sinLatitude = std::sin(lighting.latitude);
+    const Deki::Vector3 north = NorthOf(lighting.north);
+    const Deki::Vector3 east(-north.z, 0.0f, north.x);
     for (size_t i = 0; i < starCount; ++i)
     {
         const Star& star = m_Stars[i];
-        const SkyPlace place = PlaceInSky(lighting.starAngle - star.ascension, star.declination, lighting.latitude);
-        if (place.elevation <= 0.0f)
+        const float atHour = cosTurn * star.place.x + sinTurn * star.place.y;
+        const float up = cosLatitude * atHour + sinLatitude * star.place.z;
+        if (up <= 0.0f)
         {
             continue;
         }
-        const Deki::Vector3 toStar = DirectionOf(place, lighting.north);
-        const float through = Luminance(air.Transmittance(Atmosphere::kViewHeight, toStar.y));
-        const float rate = 3.0f + 4.0f * Hash(static_cast<uint32_t>(i) * 7u + 5u);
-        const float twinkle = 1.0f - (0.15f + 0.35f * (1.0f - toStar.y)) *
-                                         (0.5f + 0.5f * std::sin(seconds * rate + static_cast<float>(i)));
-        const Deki::Vector3 shine = Unpack(star.tint) * (star.brightness * light.night * through * twinkle);
+        const float toNorth = cosLatitude * star.place.z - sinLatitude * atHour;
+        const float toEast = cosTurn * star.place.y - sinTurn * star.place.x;
+        const Deki::Vector3 toStar(north.x * toNorth + east.x * toEast, up, north.z * toNorth + east.z * toEast);
+        // Dimmer low down, about as the air dims them.
+        const float through = up / (up + 0.1f);
+        const float twinkle = 1.0f - (0.15f + 0.35f * (1.0f - up)) *
+                                         (0.5f + 0.5f * std::sin(seconds * star.rate + static_cast<float>(i)));
+        const Deki::Vector3 shine = star.tint * (star.brightness * light.night * through * twinkle);
         if (Luminance(shine) < 0.02f)
         {
             continue;
@@ -1400,10 +1449,11 @@ void SkyComponent::Build(const Deki::Vector3& eye, float radius, float pixelsAtO
         const float half = (0.55f + 0.5f * star.brightness) * pixel;
         const uint32_t colour = Pack(skyAt(toStar) + shine);
         const uint16_t first = next;
-        put((toStar + (a + b) * half).Normalized(), inside, 0.0f, kOwnColour, colour);
-        put((toStar + (a - b) * half).Normalized(), inside, 0.0f, kOwnColour, colour);
-        put((toStar - (a + b) * half).Normalized(), inside, 0.0f, kOwnColour, colour);
-        put((toStar - (a - b) * half).Normalized(), inside, 0.0f, kOwnColour, colour);
+        // So small that the corners are as good as unit length.
+        put(toStar + (a + b) * half, inside, 0.0f, kOwnColour, colour);
+        put(toStar + (a - b) * half, inside, 0.0f, kOwnColour, colour);
+        put(toStar - (a + b) * half, inside, 0.0f, kOwnColour, colour);
+        put(toStar - (a - b) * half, inside, 0.0f, kOwnColour, colour);
         *index++ = first;
         *index++ = static_cast<uint16_t>(first + 1);
         *index++ = static_cast<uint16_t>(first + 2);

@@ -92,7 +92,7 @@ anything else that changes with the dark.
 | Look | The look of the whole picture: Natural (a brighter sun, deeper shadows), Realistic (nothing added), Vivid (Natural with stronger colours), Anime (strong colours, clear air, deep shadows), Cartoon (the strongest colours, hardly any haze, light all round) or Stylized (a painted sky, a flat sun and flat-shaded clouds, always drawn as Mobile). Natural and Realistic cost nothing to draw; the others colour every pixel. |
 | Quality | Mobile, Medium, High or Auto (below). |
 | Sun Size, Moon Size | The disks, times their real size. |
-| Stars | How many stars come out at night. They turn with the night and twinkle, more near the horizon. |
+| Stars | How many stars come out at night (1000 by default). Most are faint and a few bright, a third of them lie along the Milky Way, and they turn with the night and twinkle, more near the horizon. |
 | Haze Distance | How far away, in metres, things are half hidden by the air. 0 for none. |
 | Clouds | How much of the sky the clouds cover, 0 to 1. 0 draws none and costs nothing. |
 | Cloud Style | Cumulus, Broken, Overcast, Cirrus, Storm, Snow or Rain (a flat grey deck for steady rain with no thunder). |
@@ -124,21 +124,27 @@ Storm (a dark, low thundercloud deck that lets little light through).
 They shrink and flatten towards the horizon, as clouds do, without the
 streaks a flat layer smears there.
 
-Their shape is made once, as Horizon Zero Dawn's clouds are: soft noise
-swelled out by packed round billows (Perlin-Worley), stored as each place's
-rank, so the cover is only a threshold. A finer read of the same map wears
-the edges into cauliflower puffs and drifts a little slower than the clouds,
+Their shape is made once: heaps of domes, a few large ones with smaller
+ones on them and beside them and smaller ones again on those, as a cumulus
+is a pile of rounded towers with clear sky between. It is stored as each
+place's rank, so the cover is only a threshold. A finer read of the same map
+wears the edges into round puffs and drifts a little slower than the clouds,
 so the edges change as they go.
 
-Each pixel is lit towards the sun's (or the moon's) place on the dome, from
-one more read of the map that way: the light that gets through the cloud
-(Beer's law, and a share that gets deeper by scattering many times), the
-silver lining looking towards the light, darker edges turned to it (the
-powder effect), and the sky's and the ground's light on the rest. The light
+Each pixel is lit from one more read of the map, towards the sun's (or the
+moon's) place on the dome: the side of a heap turned that way is in the
+beam, the side turned from it and its middle are in its own shade, as a
+hill's slopes are lit, with the silver lining looking towards the light. Low
+in the sky a heap is seen from the side, so its top is bright and its base
+grey. The sky and the ground light the rest, less under a heap. The light
 is the sky's own and is tone mapped with it, so clouds are white at noon,
 grey with gold and orange edges at sunset, dark against the glow at dusk
 and grey by moonlight. Thin cloud lets the sky through. They pass in front
 of the sun, the moon and the stars.
+
+Under the Stylized look's painted sky the night is as dark as it is painted,
+so its clouds are drawn to match: dark blue-grey, with the moon's light on
+the edges turned to it, and the sky glows softly round the moon.
 
 ### Weather
 
@@ -254,4 +260,5 @@ keeps hiding pixels it does not need.
 ## Tests
 
 `tests/` holds the sun's and the moon's paths, the air, the day's light, the
-sky's tables and the clouds.
+sky's tables, the painted night and the clouds. The editor builds them as
+`DekiSkyTests`.
