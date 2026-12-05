@@ -1,0 +1,413 @@
+<!-- HTML header for doxygen 1.18.0 - Deki.
+     Doxygen's own template plus the site's webfonts and the dekiengine.com
+     bar. The $-placeholders and the BEGIN/END comment markers are Doxygen's
+     template language, not commentary. See README.md in this directory. -->
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "https://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-US">
+<head>
+<meta http-equiv="Content-Type" content="text/xhtml;charset=UTF-8"/>
+<meta http-equiv="X-UA-Compatible" content="IE=11"/>
+<meta name="generator" content="Doxygen 1.18.0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>deki-sky: deki-sky</title>
+<link rel="icon" href="https://dekiengine.com/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="https://dekiengine.com/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="https://dekiengine.com/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<link href="tabs.css" rel="stylesheet" type="text/css"/>
+<script type="text/javascript" src="codefolding.js"></script>
+<script type="text/javascript" src="clipboard.js"></script>
+<link href="navtree.css" rel="stylesheet" type="text/css"/>
+<script type="text/javascript" src="navtreedata.js"></script>
+<script type="text/javascript" src="navtree.js"></script>
+<script type="text/javascript" src="cookie.js"></script>
+<link href="doxygen.css" rel="stylesheet" type="text/css" />
+<link href="doxygen-awesome.css" rel="stylesheet" type="text/css"/>
+<link href="doxygen-awesome-sidebar-only.css" rel="stylesheet" type="text/css"/>
+<link href="deki.css" rel="stylesheet" type="text/css"/>
+<script type="text/javascript">
+/* Pressing a group in the sidebar opens the page and its list too. The tree is
+   built after load, hence the retries. */
+window.addEventListener('load', function () {
+  var tries = 0;
+  var timer = setInterval(function () {
+    var closed = document.querySelector('#nav-tree-contents .selected .arrowhead.closed');
+    if (closed) {
+      closed.closest('a').click();
+    }
+    if (closed || ++tries > 30) {
+      clearInterval(timer);
+    }
+  }, 100);
+});
+</script>
+</head>
+<body>
+<div class="deki-bar">
+  <a class="deki-brand" href="https://dekiengine.com/" aria-label="Deki">
+    <!-- The Deki icon and wordmark, as on the site (hugo-dekiengine/layouts/partials/deki-logo.html),
+         from deki-brand's icon/deki-icon.svg and logo/deki-wordmark-on-dark.svg. It stays still:
+         every link here loads a whole page. -->
+    <svg class="deki-icon" aria-hidden="true" focusable="false" viewBox="6 4 94 94"><g><path d="M20 16 L44 34 L68 34 L92 16 L92 94 L20 94 Z M14 10 L38 28 L44 34 L20 16 Z M38 28 L62 28 L68 34 L44 34 Z M62 28 L86 10 L92 16 L68 34 Z M92 16 L92 94 L86 88 L86 10 Z M92 94 L20 94 L14 88 L86 88 Z M14 88 L14 10 L20 16 L20 94 Z" fill="#2B85C4" stroke="#2B85C4" stroke-width="6" stroke-linejoin="round"/><path d="M14 10 L38 28 H62 L86 10 V88 H14 Z" fill="#3BC3FF" stroke="#3BC3FF" stroke-width="6" stroke-linejoin="round"/><path d="M26 40 H74 Q78 40 78 44 V72 Q78 76 74 76 H26 Q22 76 22 72 V44 Q22 40 26 40 Z" fill="#0A0B0D"/><path d="M34 48 h8 v16 h-8 Z M58 48 h8 v16 h-8 Z" fill="#3BC3FF" fill-rule="evenodd"/></g></svg>
+    <svg class="deki-wordmark" aria-hidden="true" focusable="false" viewBox="-4 -4 298.0 78.9"><g transform="translate(0.00 58.08) skewX(-10)"><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(8.80 8.80)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(7.92 7.92)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(7.04 7.04)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(6.16 6.16)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(5.28 5.28)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(4.40 4.40)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(3.52 3.52)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(2.64 2.64)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(1.76 1.76)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" transform="translate(0.88 0.88)" fill="#2B85C4"/><path d="M68.24 -29.44Q68.24 -20.56 64.24 -13.92Q60.24 -7.28 52.24 -3.64Q44.24 0.0 32.56 0.0Q25.44 0.0 18.080000000000002 0.0Q10.72 0.0 3.2 -0.08Q3.84 -15.84 3.84 -29.44Q3.84 -43.2 3.2 -58.160000000000004Q12.72 -58.96 28.8 -58.96Q43.84 -58.96 52.56 -55.32Q61.28 -51.68 64.75999999999999 -45.24Q68.24 -38.800000000000004 68.24 -29.44ZM34.800000000000004 -15.92Q42.24 -15.92 44.72 -19.52Q47.2 -23.12 47.2 -29.44Q47.2 -35.52 44.6 -39.28Q42.0 -43.04 34.800000000000004 -43.04Q27.04 -43.04 23.2 -42.56V-15.92Z M93.52 -14.64Q123.92 -14.8 137.6 -15.52Q137.04 -12.24 136.92000000000002 -8.76Q136.8 -5.28 136.8 0.0H74.64Q75.28 -15.52 75.28 -29.04Q75.28 -42.56 74.64 -58.08H136.8V-43.6H93.52V-35.92Q97.36 -35.84 104.88 -35.84Q117.6 -35.84 131.2 -36.32V-22.56Q117.6 -23.04 104.88 -23.04Q97.36 -23.04 93.52 -22.96Z M185.76000000000002 0.0Q182.0 -6.8 173.28000000000003 -20.8L163.92000000000002 -11.52V0.0H144.0Q144.64000000000001 -15.52 144.64000000000001 -29.04Q144.64000000000001 -42.56 144.0 -58.08H163.92000000000002V-34.64Q178.64000000000001 -49.2 184.88 -58.08H210.8L185.60000000000002 -33.12Q191.20000000000002 -25.28 198.20000000000002 -16.080000000000002Q205.20000000000002 -6.88 210.88 0.0Z M263.76 -42.160000000000004Q254.24 -42.64 249.68 -42.72V-15.36Q254.32000000000002 -15.44 263.76 -15.92V0.0H217.28V-15.92Q226.48000000000002 -15.44 231.28 -15.36V-42.72Q226.48000000000002 -42.64 217.28 -42.160000000000004V-58.08H263.76Z" fill="#E8E6E1"/></g></svg>
+  </a>
+  <span class="deki-bar-tag">docs</span>
+  <div class="deki-tabs">
+    <a class="deki-tab deki-tab-manual" href="https://dekiengine.github.io/docs/index.html"><span class="deki-nav-label">manual</span></a>
+    <a class="deki-tab deki-tab-api" href="https://dekiengine.github.io/docs/annotated.html"><span class="deki-nav-label">api reference</span></a>
+  </div>
+  <div class="deki-bar-links">
+    <a href="https://dekiengine.com/engine/"><span class="deki-nav-label">engine</span></a>
+    <a href="https://dekiengine.com/packages/"><span class="deki-nav-label">packages</span></a>
+    <a href="https://dekiengine.com/blog/"><span class="deki-nav-label">blog</span></a>
+    <span class="deki-bar-sep"></span>
+    <a class="deki-chip deki-chip-icon" aria-label="GitHub" title="GitHub" href="https://github.com/orgs/dekiengine/repositories" rel="noopener"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg><span>github</span></a>
+    <a class="deki-chip deki-chip-icon" aria-label="Discord" title="Discord" href="https://dekiengine.com/discord" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span>discord</span></a>
+    <a class="deki-chip deki-chip-icon" aria-label="Donate" title="Donate" href="https://dekiengine.com/donate/"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5 3.9 12.4a4.8 4.8 0 0 1 0-6.8 4.8 4.8 0 0 1 6.8 0l1.3 1.3 1.3-1.3a4.8 4.8 0 0 1 6.8 0 4.8 4.8 0 0 1 0 6.8Z"/></svg><span>donate</span></a>
+    <a class="deki-chip deki-chip-solid" href="https://dekiengine.com/engine/#download"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m-5-5 5 5 5-5M5 20h14"/></svg><span>download</span></a>
+    <details class="deki-lang"><summary aria-label="Language: English"><span class="deki-nav-label">English</span></summary><div class="deki-lang-menu"><a href="index.html" data-deki-root="" hreflang="en" lang="en" aria-current="true">English</a><a href="ja/index.html" data-deki-root="ja/" hreflang="ja" lang="ja">日本語</a><a href="zh/index.html" data-deki-root="zh/" hreflang="zh" lang="zh">简体中文</a><a href="ko/index.html" data-deki-root="ko/" hreflang="ko" lang="ko">한국어</a></div></details>
+    <script>(function () {
+      var page = location.pathname.split('/').pop() || 'index.html';
+      if (!/^(index|pages|engine-core|settings|guide-[a-z0-9-]+)\.html$/.test(page)) return;
+      document.querySelectorAll('[data-deki-root]').forEach(function (a) {
+        a.href = a.getAttribute('data-deki-root') + page + location.hash;
+      });
+    })();</script>
+  </div>
+</div>
+<div id="top"><!-- do not remove this div, it is closed by doxygen! -->
+<div id="titlearea">
+<table cellspacing="0" cellpadding="0">
+ <tbody>
+ <tr id="projectrow">
+  <td id="projectalign">
+   <div id="projectname">deki-sky<span id="projectnumber">&#160;0.50.0</span>
+   </div>
+   <div id="projectbrief">Deki package reference</div>
+  </td>
+ </tr>
+ </tbody>
+</table>
+</div>
+<!-- end header part -->
+<!-- Generated by Doxygen 1.18.0 -->
+<script type="text/javascript">
+document.addEventListener('DOMContentLoaded', codefold.init);
+</script>
+<script type="application/json" id="doxygen-config">
+{
+  "relPath": "",
+  "generateTreeView": true,
+  "searchEngine": false,
+  "serverBasedSearch": false,
+  "disableIndex": false,
+  "dynamicMenus": true,
+  "fullSidebar": false
+}
+</script>
+<script type="text/javascript" src="menudata.js"></script>
+<script type="text/javascript" src="menu.js"></script>
+<div id="main-nav-mobile">
+</div><!-- main-nav-mobile -->
+<div id="main-nav">
+  <ul class="sm sm-dox" id="main-menu">
+    <li id="searchBoxPos2">
+    </li>
+  </ul>
+</div><!-- main-nav -->
+</div><!-- top -->
+<div id="side-nav" class="ui-resizable side-nav-resizable">
+  <div id="nav-tree">
+    <div id="nav-tree-contents">
+      <div id="nav-sync" class="sync"></div>
+    </div>
+  </div>
+  <div id="splitbar" class="ui-resizable-handle">
+  </div>
+</div>
+<script type="text/javascript">
+document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html','',''); });
+</script>
+<div id="container">
+<div id="doc-content">
+<div><div class="header">
+  <div class="headertitle"><div class="title">deki-sky </div></div>
+</div><!--header-->
+<div class="contents">
+<div class="textblock"><p><a class="anchor" id="mainpage"></a></p>
+<p>Sky and Time of Day: sun, moon, stars, clouds, fog and weather, and a Stylized look</p>
+<p>Repository: <a href="https://github.com/dekiengine/deki-sky">github.com/dekiengine/deki-sky</a> · Latest release: 0.50.0 · Needs engine 0.50.0+ · Requires: <a href="https://dekiengine.github.io/deki-rendering/">deki-rendering</a>, <a href="https://dekiengine.github.io/deki-3d/">deki-3d</a></p>
+<p>Install with <span class="tt">DekiEditor --packages-add deki-sky &lt;project&gt;</span>, or from the Package Manager. The engine's own components and C++ API are in the <a href="https://dekiengine.github.io/docs/">Deki docs</a>.</p>
+<p>Shown in the editor as <b>Sky and Time of Day</b>.</p>
+<h1 class="doxsection"><a class="anchor" id="components"></a>
+Components</h1>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Component  </th><th class="markdownTableHeadNone">Category  </th><th class="markdownTableHeadNone">Description  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><a class="el" href="#c-nightglowcomponent" title="NightGlowComponent">NightGlowComponent</a>  </td><td class="markdownTableBodyNone">3D  </td><td class="markdownTableBodyNone">Shows the object's Mesh only in the dark: it fades in at dusk and out at dawn, by the scene's Time of Day. For a lamp's pool of light, a window lit at night, fireflies.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><a class="el" href="#c-raincomponent" title="RainComponent">RainComponent</a>  </td><td class="markdownTableBodyNone">3D  </td><td class="markdownTableBodyNone">Rain falling round the camera, as hard as the Sky's weather says. Put it on an object with a Mesh.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><a class="el" href="#c-skycomponent" title="SkyComponent">SkyComponent</a>  </td><td class="markdownTableBodyNone">3D  </td><td class="markdownTableBodyNone">Draws the sky behind everything: the air lit by the sun and the moon, their disks and the stars. The Mesh on the same object draws it. A Time of Day moves the sun; without one the sky follows the scene's directional Light.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><a class="el" href="#c-snowcomponent" title="SnowComponent">SnowComponent</a>  </td><td class="markdownTableBodyNone">3D  </td><td class="markdownTableBodyNone">Snow falling round the camera, as hard as the Sky's weather says. Put it on an object with a Mesh.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><a class="el" href="#c-timeofdaycomponent" title="TimeOfDayComponent">TimeOfDayComponent</a>  </td><td class="markdownTableBodyNone">3D  </td><td class="markdownTableBodyNone">Moves the sun and the moon through the day and lights the scene by them: the sun's Light, its colour and strength, and the ambient light of the sky. A Sky draws the sky to match.  </td></tr>
+</table>
+<h1 class="doxsection"><a class="anchor" id="feature-flags"></a>
+Feature flags</h1>
+<p>Parts you can leave out of a build. A feature with a define is switched there; the rest are stripped with their components.</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Feature  </th><th class="markdownTableHeadNone">Define  </th><th class="markdownTableHeadNone">Default  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Sky  </td><td class="markdownTableBodyNone"><span class="tt">DEKI_FEATURE_SKY</span>  </td><td class="markdownTableBodyNone">on  </td></tr>
+</table>
+<h1 class="doxsection"><a class="anchor" id="component-reference"></a>
+Component reference</h1>
+<h2 class="doxsection"><a class="anchor" id="c-nightglowcomponent"></a>
+NightGlowComponent</h2>
+<p>Shows the object's Mesh only in the dark: it fades in at dusk and out at dawn, by the scene's Time of Day. For a lamp's pool of light, a window lit at night, fireflies.</p>
+<p>Inspector name: Night Glow · Category: 3D · Type: <span class="tt">DekiSky::NightGlowComponent</span></p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Property  </th><th class="markdownTableHeadNone">Type  </th><th class="markdownTableHeadNone">Default  </th><th class="markdownTableHeadNone">Constraints  </th><th class="markdownTableHeadNone">Description  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">atNight</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">1</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How much of the Mesh shows at night, 0 to 1.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">byDay</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How much of the Mesh shows by day, 0 to 1. At 0 it is not drawn at all by day.  </td></tr>
+</table>
+<h2 class="doxsection"><a class="anchor" id="c-raincomponent"></a>
+RainComponent</h2>
+<p>Rain falling round the camera, as hard as the Sky's weather says. Put it on an object with a Mesh.</p>
+<p>Inspector name: Rain Component · Category: 3D · Type: <span class="tt">DekiSky::RainComponent</span></p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Property  </th><th class="markdownTableHeadNone">Type  </th><th class="markdownTableHeadNone">Default  </th><th class="markdownTableHeadNone">Constraints  </th><th class="markdownTableHeadNone">Description  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">rain</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">1</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How hard it rains, 0 to 1, when the scene has no Sky. With a Sky, its Rain says, and changes with the weather.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">drops</span>  </td><td class="markdownTableBodyNone">int32  </td><td class="markdownTableBodyNone"><span class="tt">1500</span>  </td><td class="markdownTableBodyNone">16 to 8000  </td><td class="markdownTableBodyNone">How many drops fall at the heaviest rain. More is denser and costs a little more.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">area</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">16</span>  </td><td class="markdownTableBodyNone">2 to 200  </td><td class="markdownTableBodyNone">How wide the box of rain round the camera is, in metres. A smaller box looks denser for the same drops; drops leave it at one side and come back at the other.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">fallSpeed</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">9</span>  </td><td class="markdownTableBodyNone">0.5 to 50  </td><td class="markdownTableBodyNone">How fast the drops fall, in metres a second. Real rain falls at about 9.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">slant</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0.3</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How far the Sky's wind blows the rain sideways: 0 straight down, 1 as fast as the clouds move.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">opacity</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0.35</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How much of what is behind a drop it hides, 0 to 1.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">shader</span>  </td><td class="markdownTableBodyNone">AssetRef (Shader)  </td><td class="markdownTableBodyNone"><span class="tt">"294202ff-9ec3-b950-6e73-15659cf13de9"</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The shader that moves and draws the drops: this package's shaders/rain.shader, or your own copy.  </td></tr>
+</table>
+<h2 class="doxsection"><a class="anchor" id="c-skycomponent"></a>
+SkyComponent</h2>
+<p>Draws the sky behind everything: the air lit by the sun and the moon, their disks and the stars. The Mesh on the same object draws it. A Time of Day moves the sun; without one the sky follows the scene's directional Light.</p>
+<p>Inspector name: Sky · Category: 3D · Type: <span class="tt">DekiSky::SkyComponent</span></p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Property  </th><th class="markdownTableHeadNone">Type  </th><th class="markdownTableHeadNone">Default  </th><th class="markdownTableHeadNone">Constraints  </th><th class="markdownTableHeadNone">Description  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">look</span>  </td><td class="markdownTableBodyNone">enum  </td><td class="markdownTableBodyNone"><span class="tt">"Natural"</span>  </td><td class="markdownTableBodyNone"><span class="tt">Natural</span>, <span class="tt">Realistic</span>, <span class="tt">Anime</span>, <span class="tt">Cartoon</span>, <span class="tt">Vivid</span>, <span class="tt">Stylized</span>  </td><td class="markdownTableBodyNone">The look of the whole picture. Natural: a brighter sun and deeper shadows than the air alone gives. Realistic: nothing added, pale at a distance. Vivid: Natural with stronger colours and clearer air. Anime: strong colours, a deep sky, clear air and deep shadows. Cartoon: the strongest colours, hardly any haze and light all round. Stylized: a painted sky instead of the air's, a crisp sun and flat-shaded clouds, drawn as Mobile whatever the Quality; lit sides and shaded sides apart with a soft step between, as painted, and greens turned warm. The Time of Day's light follows it. Natural and Realistic cost nothing; the others colour every pixel on the GPU, about a twentieth of a frame on a small one.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">quality</span>  </td><td class="markdownTableBodyNone">enum  </td><td class="markdownTableBodyNone"><span class="tt">"Auto"</span>  </td><td class="markdownTableBodyNone"><span class="tt">Auto</span>, <span class="tt">Mobile</span>, <span class="tt">Medium</span>, <span class="tt">High</span>  </td><td class="markdownTableBodyNone">How the sky is drawn. Mobile colours the corners of a dome and costs almost nothing to draw, for a handheld. Medium reads a table of the sky for each pixel. High works the light through the air out for each pixel on the GPU. Clouds add three image reads a pixel. Auto takes the platform's DEKI_SKY_QUALITY define, else High on a desktop and Mobile on OpenGL ES and boards without a GPU.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">sunSize</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">2</span>  </td><td class="markdownTableBodyNone">0 to 10  </td><td class="markdownTableBodyNone">How big the sun's disk is, times its real size.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">moonSize</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">2.5</span>  </td><td class="markdownTableBodyNone">0 to 10  </td><td class="markdownTableBodyNone">How big the moon's disk is, times its real size.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">stars</span>  </td><td class="markdownTableBodyNone">int32  </td><td class="markdownTableBodyNone"><span class="tt">1000</span>  </td><td class="markdownTableBodyNone">0 to 4000  </td><td class="markdownTableBodyNone">How many stars come out at night.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">hazeDistance</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">1000</span>  </td><td class="markdownTableBodyNone">0 to 100000  </td><td class="markdownTableBodyNone">How far away, in metres, things are half hidden by the air, fading into the sky's colour at the horizon, bluer by day, warmer towards a low sun, darker at night. 0 for none. Drawn on the GPU.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">fogDistance</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone">0 to 100000  </td><td class="markdownTableBodyNone">Low fog lying over the ground, in the haze's colour: how far away, in metres, things are half hidden by it where it is thickest, at Fog Floor and below. Rain and snow thicken it. 0 for none. Drawn on the GPU.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">fogFloor</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The height in the world, in metres, where the fog is thickest: the water's, for a fog lying on a lake.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">fogHeight</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">20</span>  </td><td class="markdownTableBodyNone">1 to 10000  </td><td class="markdownTableBodyNone">How far above Fog Floor, in metres, the fog thins to a third: low for a fog that lies in the hollows, high for one that fills the valley.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">morningFog</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">2</span>  </td><td class="markdownTableBodyNone">1 to 10  </td><td class="markdownTableBodyNone">How many times thicker the fog is round sunrise, as it lies after a cool night, thinning by mid morning. 1: the same all day. Needs a Time of Day.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">clouds</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0.35</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How much of the sky the clouds cover: 0 a clear sky, 1 overcast. They are lit by the sun and the moon, orange and pink at sunset, and pass in front of them. 0 draws no clouds and costs nothing.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">cloudStyle</span>  </td><td class="markdownTableBodyNone">enum  </td><td class="markdownTableBodyNone"><span class="tt">"Cumulus"</span>  </td><td class="markdownTableBodyNone"><span class="tt">Cumulus</span>, <span class="tt">Broken</span>, <span class="tt">Overcast</span>, <span class="tt">Cirrus</span>, <span class="tt">Storm</span>, <span class="tt">Snow</span>, <span class="tt">Rain</span>  </td><td class="markdownTableBodyNone">What kind of clouds: Cumulus, fair-weather heaps with clear sky between; Broken, wider, flatter, greyer clumps; Overcast, a closed grey deck, lighter where the sun is behind it; Cirrus, thin high wisps streaked along the wind; Storm, a dark, low thundercloud deck that lets little light through; Snow, a soft, pale grey deck, as before and while it snows; Rain, a closed, flat grey deck, darker than Overcast, for steady rain with no thunder. Clouds sets how much of the sky they cover.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">paintedClouds</span>  </td><td class="markdownTableBodyNone">bool  </td><td class="markdownTableBodyNone"><span class="tt">true</span>  </td><td class="markdownTableBodyNone">shown when <span class="tt">look</span> allows  </td><td class="markdownTableBodyNone">With the Stylized look, the clouds flat-shaded, as painted. Off, they are lit as the other looks light them: soft, round and shaded, over the painted sky. Both cost the same to draw.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">cloudShadows</span>  </td><td class="markdownTableBodyNone">bool  </td><td class="markdownTableBodyNone"><span class="tt">true</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The clouds cast soft shadows on the ground, drifting with the wind: the sun's light is held back under them. Off, the Time of Day dims the sun by how much they cover instead.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">cloudShadowSize</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">40</span>  </td><td class="markdownTableBodyNone">1 to 10000; shown when <span class="tt">cloudShadows</span> allows  </td><td class="markdownTableBodyNone">About how wide a cloud's shadow is on the ground, in metres. Real clouds cast shadows hundreds of metres wide; a small game world looks best with shadows a fraction of what the camera sees.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">cloudSpeed</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">10</span>  </td><td class="markdownTableBodyNone">0 to 100  </td><td class="markdownTableBodyNone">How fast the wind moves the clouds and their shadows, in metres a second. Real clouds drift at 5 to 15.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">cloudSeed</span>  </td><td class="markdownTableBodyNone">int32  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone">-1 to 1e+06  </td><td class="markdownTableBodyNone">Which clouds: each number gives a different sky, and their shadows with it. -1 picks a new one each time the game starts.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">cloudChange</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0.5</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How fast the clouds form, grow and break up as they drift, and their shadows with them: 0 keeps their shapes, 1 changes them in about half a minute.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">lightning</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How often lightning flashes in the clouds, lighting them and the scene: 0 never, 1 about every two seconds. Only where there are clouds; a Storm sky suits it best.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">rain</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How hard it rains, 0 to 1, where the scene has a Rain: it falls as hard as this says, and changes with the weather.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">snow</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How hard it snows, 0 to 1, where the scene has a Snow: it falls as hard as this says, changes with the weather, and settles white on what faces up. The Snow cloud style suits it.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">weatherChange</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">20</span>  </td><td class="markdownTableBodyNone">0 to 600  </td><td class="markdownTableBodyNone">How many seconds the sky takes to turn to a new Cloud Style, Clouds, Lightning, Rain or Snow while the game runs: set them from a script and a clear day clouds over into a storm. 0 changes at once. In the editor outside Play, changes show at once.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">windDirection</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">30</span>  </td><td class="markdownTableBodyNone">-180 to 180  </td><td class="markdownTableBodyNone">Which way the wind blows, in degrees round the vertical axis: 0 towards -Z, 90 towards +X. It moves the clouds and their shadows, and grass and trees bend with it.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">windChange</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">180</span>  </td><td class="markdownTableBodyNone">0 to 180  </td><td class="markdownTableBodyNone">How far, in degrees, the wind may turn from Wind Direction. Every minute or so it turns to a new way within this, at random, and blows harder or softer: 180 from any side, 0 a steady wind. The clouds, their shadows, the grass and the trees follow it.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">highShader</span>  </td><td class="markdownTableBodyNone">AssetRef (Shader)  </td><td class="markdownTableBodyNone"><span class="tt">"46d0e9f3-8351-5cef-3595-79fa1a8d3b1b"</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The shader the High sky draws with: this package's sky.shader, or one of your own made from it.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">cloudShader</span>  </td><td class="markdownTableBodyNone">AssetRef (Shader)  </td><td class="markdownTableBodyNone"><span class="tt">"d1cf1e89-de1f-5925-3672-1fed19361d92"</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The shader a Mobile or Medium sky with clouds draws with: this package's sky-clouds.shader, or one of your own made from it.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">paintedCloudShader</span>  </td><td class="markdownTableBodyNone">AssetRef (Shader)  </td><td class="markdownTableBodyNone"><span class="tt">"926f0f68-16aa-8ba8-f2a3-3b1d4e543dfd"</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The shader the Stylized look's clouds draw with: this package's sky-clouds-painted.shader, or one of your own made from it.  </td></tr>
+</table>
+<h2 class="doxsection"><a class="anchor" id="c-snowcomponent"></a>
+SnowComponent</h2>
+<p>Snow falling round the camera, as hard as the Sky's weather says. Put it on an object with a Mesh.</p>
+<p>Inspector name: Snow Component · Category: 3D · Type: <span class="tt">DekiSky::SnowComponent</span></p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Property  </th><th class="markdownTableHeadNone">Type  </th><th class="markdownTableHeadNone">Default  </th><th class="markdownTableHeadNone">Constraints  </th><th class="markdownTableHeadNone">Description  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">snow</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">1</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How hard it snows, 0 to 1, when the scene has no Sky. With a Sky, its Snow says, and changes with the weather.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">flakes</span>  </td><td class="markdownTableBodyNone">int32  </td><td class="markdownTableBodyNone"><span class="tt">2000</span>  </td><td class="markdownTableBodyNone">16 to 8000  </td><td class="markdownTableBodyNone">How many flakes fall at the heaviest snow. More is denser and costs a little more.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">area</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">14</span>  </td><td class="markdownTableBodyNone">2 to 200  </td><td class="markdownTableBodyNone">How wide the box of snow round the camera is, in metres. A smaller box looks denser for the same flakes; flakes leave it at one side and come back at the other.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">fallSpeed</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">1</span>  </td><td class="markdownTableBodyNone">0.1 to 10  </td><td class="markdownTableBodyNone">How fast the flakes fall, in metres a second. Real snow falls at about 1.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">slant</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0.15</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How far the Sky's wind carries the snow sideways: 0 straight down, 1 as fast as the clouds move.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">opacity</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0.8</span>  </td><td class="markdownTableBodyNone">0 to 1 (slider)  </td><td class="markdownTableBodyNone">How much of what is behind a flake it hides, 0 to 1.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">shader</span>  </td><td class="markdownTableBodyNone">AssetRef (Shader)  </td><td class="markdownTableBodyNone"><span class="tt">"d3c55ee2-f13a-f02c-f858-0f5094582792"</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The shader that moves and draws the flakes: this package's shaders/snow.shader, or your own copy.  </td></tr>
+</table>
+<h2 class="doxsection"><a class="anchor" id="c-timeofdaycomponent"></a>
+TimeOfDayComponent</h2>
+<p>Moves the sun and the moon through the day and lights the scene by them: the sun's Light, its colour and strength, and the ambient light of the sky. A Sky draws the sky to match.</p>
+<p>Inspector name: Time of Day · Category: 3D · Type: <span class="tt">DekiSky::TimeOfDayComponent</span></p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Property  </th><th class="markdownTableHeadNone">Type  </th><th class="markdownTableHeadNone">Default  </th><th class="markdownTableHeadNone">Constraints  </th><th class="markdownTableHeadNone">Description  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">hour</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">10</span>  </td><td class="markdownTableBodyNone">0 to 24 (slider)  </td><td class="markdownTableBodyNone">The time, in hours: 0 midnight, 12 noon. When the sun rises and sets depends on the day of the year and the latitude.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">dayLength</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">24</span>  </td><td class="markdownTableBodyNone">0 to 100000  </td><td class="markdownTableBodyNone">How many real minutes a whole day takes while the game runs. 0 stops the clock. In the editor the time stays as you set it.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">dayOfYear</span>  </td><td class="markdownTableBodyNone">int32  </td><td class="markdownTableBodyNone"><span class="tt">172</span>  </td><td class="markdownTableBodyNone">1 to 365  </td><td class="markdownTableBodyNone">The day of the year, 1 to 365. North of the equator the days are longest in late June (172) and shortest in late December (355).  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">latitude</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">40</span>  </td><td class="markdownTableBodyNone">-89 to 89  </td><td class="markdownTableBodyNone">How far north of the equator the scene is, in degrees; south is below 0. Away from the equator the sun stays lower and the seasons are stronger.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">north</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone">-180 to 180  </td><td class="markdownTableBodyNone">Which way north is, in degrees round the vertical axis: 0 is -Z, 90 is +X. The sun rises in the east, 90 degrees to the right of north.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">moon</span>  </td><td class="markdownTableBodyNone">enum  </td><td class="markdownTableBodyNone"><span class="tt">"Full"</span>  </td><td class="markdownTableBodyNone"><span class="tt">Full</span>, <span class="tt">Real</span>  </td><td class="markdownTableBodyNone">How the moon moves. Full: always full, opposite the sun, so every night is moonlit. Real: it goes through its phases every 29.5 days and rises about 50 minutes later each day; around new moon the nights are dark and starry, and a thin moon gives little light.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">moonAge</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">14.8</span>  </td><td class="markdownTableBodyNone">0 to 29.53; shown when <span class="tt">moon</span> allows  </td><td class="markdownTableBodyNone">The moon's age today at noon, in days since new moon: 0 new, 7.4 first quarter, 14.8 full, 22 last quarter. It grows with the clock.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">sunLight</span>  </td><td class="markdownTableBodyNone">ObjectRef (Light)  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The directional Light that is the sun by day and the moon by night. Empty takes the scene's first directional Light.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">ambientLight</span>  </td><td class="markdownTableBodyNone">ObjectRef (Light)  </td><td class="markdownTableBodyNone"><span class="tt">0</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The ambient Light that is the light of the sky. Empty takes the scene's first ambient Light.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">sunStrength</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">1</span>  </td><td class="markdownTableBodyNone">0 to 4  </td><td class="markdownTableBodyNone">How strong the sun's light is with the sun high. Lower down it is weaker and warmer, as the air takes more of it.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">ambientStrength</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">0.5</span>  </td><td class="markdownTableBodyNone">0 to 4  </td><td class="markdownTableBodyNone">How strong the sky's light is with the sun high.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">groundColor</span>  </td><td class="markdownTableBodyNone">Color  </td><td class="markdownTableBodyNone"><span class="tt">"#767264FF"</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">The ground's colour. The light it throws back lights what faces down: the undersides of things, the shade under a roof.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">nightBrightness</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">60</span>  </td><td class="markdownTableBodyNone">1 to 1000  </td><td class="markdownTableBodyNone">How far the eye adjusts in the dark: the night is drawn up to this many times brighter than its light alone. 1 shows the night as dark as it is. The Sky follows it too.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">nightLight</span>  </td><td class="markdownTableBodyNone">float  </td><td class="markdownTableBodyNone"><span class="tt">1</span>  </td><td class="markdownTableBodyNone">0.25 to 16  </td><td class="markdownTableBodyNone">How many times the light of the night is drawn: 1 as the moon and the eye's adjusting give it, dark as a real night; 3 or 4 a night to walk and see by, blue under the moon. By day it changes nothing. The Sky follows it too.  </td></tr>
+</table>
+<h1 class="doxsection"><a class="anchor" id="changelog"></a>
+Changelog</h1>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md0"></a>
+0.50.0</h2>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md1"></a>
+Changed</h2>
+<ul>
+<li><b>Clouds are heaps</b>: the clouds' map is made of domes, a few large ones with smaller ones on them and smaller ones again on those, with clear sky between. It was soft noise cut at a level, which gave flat blots with threads between them. The kept map is made again once (<span class="tt">F:/clouds-&lt;seed&gt;-512-2.bin</span>).</li>
+<li><b>Clouds have a lit side and a shaded base</b>: a heap's side turned to the sun is white, the side turned from it and its middle grey-blue, and low in the sky its top is lit and its base in shade. They were close to one white all over. Their edges are firmer and wear into round puffs. It costs what it did: three reads of the map where there is cloud, one where the sky is clear.</li>
+<li><b>A painted night's clouds are as dark as the night</b>: under the Stylized look with Painted Clouds off they were lit as the eye's adjusting made them, white on a nearly black sky. They are a dark blue-grey now, with the moon's light on the edges turned to it.</li>
+<li><b>The stars</b>: 1000 by default (400 before), most of them faint and a few bright, a third along the Milky Way. Each is kept as a direction, so turning them for the hour works out no angle: three times as many cost about what 400 did.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+Added</h2>
+<ul>
+<li><b>A glow round the moon</b> in the Stylized look's painted sky, wide and faint with a brighter middle, by the moon's phase; the painted night is a little lighter towards the horizon.</li>
+<li><b><span class="tt">CloudLayer::ExposureToShow</span></b>, <b><span class="tt">TilingDomes</span></b> and the <b><span class="tt">PaintedSky</span></b> class (it replaces <span class="tt">PaintedSkyAt</span>): what does not depend on where one looks is worked out once.</li>
+<li><b>Night Glow</b>, a component: shows its object's Mesh only in the dark. It fades in through the dusk and out at dawn by the scene's Time of Day (At Night and By Day, each 0 to 1), and by day a mesh at 0 is not drawn at all. For a lamp's pool of light, a window lit at night, fireflies. It works in the editor as the hour is dragged.</li>
+<li><b><span class="tt">shaders/glow.shader</span></b>: a soft round glow in the Mesh's Shader Color, full in the middle of the mesh's uvs and clear at their edge (Shader Params X is how far it reaches, Y how fast it falls off). On a flat cone with a Night Glow it is the light a lamp throws on the ground.</li>
+<li><b><span class="tt">NightAt</span></b> and Time of Day's <b><span class="tt">Night()</span></b>: how far into the night it is, 0 by day, rising through the dusk to 1 with the sun 14 degrees under the horizon. <span class="tt">Daylight::night</span> is the same number.</li>
+<li><b>Night Light</b> (Time of Day): how many times the light of the night is drawn, on top of what the eye's adjusting gives it. A moonlit valley in the shadow of its mountains was 3 to 6% as bright as by day; 3 or 4 make it a night to walk and see by. It comes in with the dusk and changes nothing by day.</li>
+<li><b>Fog</b>: Fog Distance, Fog Floor, Fog Height and Morning Fog lay a low fog over the ground in the haze's colour, thickest at its floor and round sunrise. Rain and snow thicken it.</li>
+<li><b>The Stylized look warms greens and steps the light</b>: lit and shaded sides read apart with a soft step between, as painted.</li>
+<li><b>Painted Clouds</b>, a setting of the Stylized look (on by default, as before): off, the clouds are lit as the other looks light them, soft, round and shaded, over the painted sky. Both cost the same to draw.</li>
+<li><b>The clouds' map is kept</b>: made once, it is kept in the game's own files (<span class="tt">F:/clouds-&lt;seed&gt;-...bin</span>) and read back at the next start: on the RG40XX H 2 ms instead of half a second of every start.</li>
+<li><b>Wind Change</b>: as in an open-world game, the wind keeps a way for about a minute and then turns to another over 15 seconds, at random within this many degrees of Wind Direction (180, the default: from any side), and blows harder or softer with it. The clouds and their shadows move along it, and grass and trees bend with it (deki-3d's <span class="tt">Wind3D</span>, which also carries how far the air near the ground has moved, for the gusts across them).</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
+Fixed</h2>
+<ul>
+<li><b>Cloud shadows no longer jump while the day runs fast</b>, and the clouds still form and fade with it: they change shape at a share of a fast day's pace (15%: about 11 times real time on the walk camera's L2) and drift at the day's pace as before. Their shadows are made more rows a frame as the shapes change faster, up to 64, so each map is finished before the clouds have moved on. Changing at the whole day's pace (72 times) each new map showed another pattern: the shadows jumped every few frames, and once or twice more after the day slowed again.</li>
+<li><b>Cirrus no longer swings across the sky</b>: its streaks lie along Wind Direction, as high up the wind keeps its way, and drift with the wind from a place of their own (the clouds' light texel 8; the light image is 16 texels wide now). Laid along the wind, they turned about the far middle of the clouds' map as it turned, and jumped each time the drift started again across the map.</li>
+<li><b>Cloud Seed</b>: each number gives a different sky (0 the clouds as they were), and the clouds' shadows with it; -1 picks a new one each time the game starts.</li>
+<li><b>Clouds keep the day's pace</b>: the clouds and their shadows drift and change on one clock: real time, or the day's own at a 24-minute day's pace when the hour moves faster (Day Length, or a script running the day fast), so a time-lapse day sweeps them along with the sun. Their drift reaches the shaders in the clouds' light texels, so the sky and the shade on the ground no longer drift apart.</li>
+<li><b>Look</b>: the Sky sets the look of the whole picture. Natural (the default): a brighter sun and deeper shadows than the air alone gives. Realistic: nothing added. Vivid: Natural with stronger colours and clearer air. Anime: strong colours, a deep sky, clear air, bright light and deep shadows. Cartoon: the strongest colours, hardly any haze, light all round. Each is how bright the sun is against the sky's light, which the Time of Day follows, how far the haze lets the eye see, and, for the last three, a colour grade every mesh is drawn through (deki-3d's <span class="tt">Grade3D</span>): about 0.95 M GPU cycles a frame on the RG40XX H, where the first two cost nothing.</li>
+<li><b>Stylized, a look</b>: a painted sky instead of the air's: colours picked by hand for night, dusk, sunset, golden hour and day, a pale band at the horizon under a deep blue, and a soft glow round the sun; the sun a flat disk; the clouds two flat tones, lit and in shade, with a crisp outline and a bright rim towards the sun (<span class="tt">sky-clouds-painted.shader</span>, the Sky's Painted Cloud Shader). It always draws as Mobile, so it costs least. Its light is a painted game's too: much more light in the shade (1.3 times the Ambient Strength) and a slightly softer sun, so faces turned from the sun keep their colour instead of going dark grey.</li>
+<li><b>Rain, a cloud style</b>: a closed, flat grey deck, darker than Overcast and lighter than a Storm, for steady rain with no thunder in it.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
+Fixed</h2>
+<ul>
+<li><b>A day run fast keeps its sky</b>: with the time of day changing every frame the sky's colours and the haze stood still until it stopped, as each frame started the sky's table over before it was done. One being worked out is now finished and shown first, and the newest started after it.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
+Changed</h2>
+<ul>
+<li><b>Overcast costs what a storm does</b>: a deck more closed than open (0.5 and up, Overcast's included) takes the short light a storm's deck had: the sky's light, less where thick, with no beam through it. Every pixel of such a sky has cloud, so the full light was paid over all of it: 11.1 M GPU cycles a frame to 9.3 M on the RG40XX H, the one sky that fell under 60 frames a second. Half closed it still thins into the haze at the horizon; all but closed it reaches it, as before.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md6"></a>
+Added</h2>
+<ul>
+<li><b>Light from the sky and the ground.</b> Time of Day lights the ambient Light by sky and ground: the sky's colour on what faces up, and on what faces down the light thrown back by the ground, in its new Ground Color.</li>
+<li><b>Clouds dim the light.</b> Time of Day reads the scene's Sky: its clouds hold back the sun and the moon, and turn the sky's light grey. An overcast day is about as bright in the shade as a clear one, and its sun casts no shadows.</li>
+<li><b>Cloud shadows</b>: soft shadows the clouds cast on the ground, drifting with the wind (Cloud Shadows, on by default, and Cloud Shadow Size). The Sky gives deki-3d a small map of them (128 x 128, made again a few rows a frame while the clouds change); each pixel reads it once. Off, the sun is dimmed all over instead.</li>
+<li><b>Clouds change shape</b>: they form, grow and break up as they drift, and their shadows with them (Cloud Change).</li>
+<li><b>Weather that changes</b>: set Cloud Style, Clouds or Lightning while the game runs and the sky turns to the new weather over Weather Change seconds, its light and shadows with it: a clear day into a thunderstorm.</li>
+<li><b>Storm</b> cloud style, a dark, low thundercloud deck, and <b>Lightning</b>: flashes that light the clouds and, through the Time of Day, the scene.</li>
+<li><b>Snow</b> cloud style and <b>Snow</b>: round, soft flakes drifting down round the camera, as hard as the Sky's Snow says, changing with the weather.</li>
+<li><b>Wet ground and lying snow</b>: the Sky gives deki-3d how wet the ground is and how much snow lies on it, wetting and drying, settling and melting over time; lit meshes take it. The Time of Day's ground light brightens under snow.</li>
+<li><b>Rain and snow hide the horizon</b>: they thicken the haze (things are half hidden up to six times nearer), the distance fades into the clouds' grey under a closed deck, and a closed deck reaches the horizon.</li>
+<li><b>Rain</b>: streaks falling round the camera, as hard as the Sky's Rain says (it changes with the weather), slanted by its wind and lit by the scene's ambient light. A deki-3d overlay moved on the GPU (<span class="tt">shaders/rain.shader</span>).</li>
+<li><b>Sky.</b> The sky from how air and haze scatter sunlight (Hillaire 2020), with the sun's and the moon's disks and stars that turn with the night. It is drawn behind the scene's other meshes, just inside the far plane, round the camera.</li>
+<li><b>Three qualities.</b> Mobile colours the corners of a dome on the CPU, for a small handheld GPU; Medium reads a table of the sky once a pixel; High works the light out for every pixel on the GPU (<span class="tt">shaders/sky.shader</span>). Auto picks one for the platform, or takes its <span class="tt">DEKI_SKY_QUALITY</span> define.</li>
+<li><b>Time of Day.</b> The hour, the length of a day, the day of the year, the latitude and which way north is move the sun and the moon. It lights the scene to match: the sun's Light by day and the moon's at night, warmer and weaker near the horizon, and the ambient Light in the sky's colour. The eye adjusts in the dark, up to Night Brightness.</li>
+<li><b>A real moon</b>, as an option: its phases over 29.5 days, rising about 50 minutes later each day, its light by the phase law, its disk lit as the sun lights it with earthshine on the dark part. The sky's tables now cover the whole way round, so the moon's glow is where the moon is.</li>
+<li><b>Cloud styles</b>: Cumulus, Broken, Overcast (a closed grey deck) and Cirrus (thin wisps streaked along the wind), at the same cost.</li>
+<li><b>Clouds</b>: a field of heaped cumulus over the sky dome, smaller and flatter towards the horizon, with cauliflower edges that change as they drift with the wind. Lit for each pixel towards the sun or the moon, in the sky's own light: white at noon, grey with gold edges at sunset, dark against the glow at dusk, grey by moonlight, with a silver lining towards the light. Three reads of one 512 x 512 map a pixel, at every quality (<span class="tt">shaders/sky-clouds.shader</span> for Mobile and Medium).</li>
+<li><b>Haze</b>: far meshes fade into the sky's colour at the horizon (deki-3d's <span class="tt">Haze3D</span>), on the GPU, one blend a pixel.</li>
+<li><b>Twinkling stars</b>, more near the horizon.</li>
+<li><b>A softer bright sky</b>: past 80% the brightest channel eases under full and the colour leans to white, so a noon horizon is a pale blue, not cyan.</li>
+<li><b>Japanese, Chinese and Korean</b> for the Inspector.</li>
+<li><b>Built-in tables</b> of the Earth's air, worked out ahead of time, so a game spends no time and no RAM on them.</li>
+</ul>
+<p>Earlier releases: <a href="https://github.com/dekiengine/deki-sky/blob/master/CHANGELOG.md">CHANGELOG.md</a>.</p>
+<hr  />
+<p>Generated from the package's reflection data (engine 0.50.0). Property names are the keys used in scene files. Renames keep an alias (<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">compatibility</a>). </p>
+</div></div><!-- PageDoc -->
+<a href="doxygen_crawl.html"></a>
+</div><!-- contents -->
+</div><!-- doc-content -->
+</div><!-- container -->
+<!-- start footer part -->
+<div id="nav-path" class="navpath"><!-- id is needed for treeview function! -->
+  <ul>
+    <li class="footer">Generated by <a href="https://www.doxygen.org/index.html"><img class="footer" src="doxygen.svg" width="104" height="31" alt="doxygen"/></a> 1.18.0 </li>
+  </ul>
+</div>
+</body>
+</html>
