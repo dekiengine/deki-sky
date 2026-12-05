@@ -1,6 +1,6 @@
 # deki-sky
 
-> **Experimental.** New and unreleased. Settings may change.
+> **Experimental.** New in 0.50. Settings may change.
 
 A sky and a time of day for the Deki engine. The sky is worked out from how
 air and haze scatter sunlight, so it is blue at noon, orange and pink at
