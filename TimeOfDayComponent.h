@@ -114,11 +114,22 @@ public:
     DEKI_EXPORT
     float nightBrightness = 60.0f;
 
+    DEKI_GROUP("Lights")
+    DEKI_TOOLTIP("How many times the light of the night is drawn: 1 as the moon and the eye's adjusting give it, "
+                 "dark as a real night; 3 or 4 a night to walk and see by, blue under the moon. By day it changes "
+                 "nothing. The Sky follows it too.")
+    DEKI_RANGE(0.25, 16)
+    DEKI_EXPORT
+    float nightLight = 1.0f;
+
     /// Towards the sun and towards the moon, unit vectors in the world.
     Deki::Vector3 SunDirection() const;
     Deki::Vector3 MoonDirection() const;
     /// How bright the moon is for its phase, 1 when full.
     float MoonLight() const;
+    /// How far into the night it is: 0 by day, 1 at night (Daylight.h's
+    /// NightAt).
+    float Night() const;
     /// How far the stars have turned (SunPath.h's StarTurn).
     float StarAngle() const;
     DaylightSettings Settings() const;
@@ -139,7 +150,7 @@ private:
     /// it changes.
     struct Inputs
     {
-        float hour, latitude, north, sunStrength, ambientStrength, nightBrightness, moonAge;
+        float hour, latitude, north, sunStrength, ambientStrength, nightBrightness, nightLight, moonAge;
         MoonCycle moon;
         int32_t dayOfYear;
         Deki::Color groundColor;

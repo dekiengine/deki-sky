@@ -120,6 +120,23 @@ TEST(Daylight, TheEyeAdjustsAsItGetsDarkUpToNightBrightness)
     EXPECT_FLOAT_EQ(At(-40.0f, settings).adaptation, 1.0f);
 }
 
+TEST(Daylight, NightLightLiftsTheNightAndLeavesTheDay)
+{
+    DaylightSettings lifted;
+    lifted.nightLight = 4.0f;
+    const Daylight night = At(-40.0f);
+    const Daylight nightLifted = At(-40.0f, lifted);
+    EXPECT_FLOAT_EQ(nightLifted.adaptation, night.adaptation * 4.0f);
+    // A light multiplies colours already in sRGB: four times the light is 4^(1/2.2) times its value.
+    const float asLight = std::pow(4.0f, 1.0f / 2.2f);
+    EXPECT_NEAR(Luminance(nightLifted.ambient), Luminance(night.ambient) * asLight, Luminance(night.ambient) * 0.01f);
+    // By day it changes nothing, and it comes in with the dusk.
+    EXPECT_FLOAT_EQ(At(30.0f, lifted).adaptation, At(30.0f).adaptation);
+    const float dusk = At(-9.0f, lifted).adaptation / At(-9.0f).adaptation;
+    EXPECT_GT(dusk, 1.0f);
+    EXPECT_LT(dusk, 4.0f);
+}
+
 TEST(Daylight, TheStarsComeOutOnlyAtNight)
 {
     EXPECT_FLOAT_EQ(At(10.0f).night, 0.0f);
@@ -128,6 +145,14 @@ TEST(Daylight, TheStarsComeOutOnlyAtNight)
     EXPECT_GT(dusk, 0.0f);
     EXPECT_LT(dusk, 1.0f);
     EXPECT_FLOAT_EQ(At(-20.0f).night, 1.0f);
+}
+
+TEST(Daylight, NightAtIsTheNightOfTheMoment)
+{
+    for (float degrees : { 30.0f, -2.0f, -9.0f, -20.0f })
+    {
+        EXPECT_FLOAT_EQ(DekiSky::NightAt(std::sin(degrees * kDegrees)), At(degrees).night) << degrees;
+    }
 }
 
 TEST(Daylight, TheSkyShowsOnTheScreenAsAClearBlueByDay)

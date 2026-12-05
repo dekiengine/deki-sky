@@ -39,6 +39,7 @@ with the High shader when it draws at High.
 | Sun Strength, Ambient Strength | The two lights' intensity with the sun high. |
 | Ground Color | The ground's colour: the light it throws back lights what faces down. |
 | Night Brightness | How far the eye adjusts in the dark: at most this many times brighter. 1 keeps the night as dark as it is. |
+| Night Light | How many times the light of the night is drawn, on top of that. 1 is the night as it is; 3 or 4 a night to walk and see by. The day is not changed. |
 | Moon | Full: always full, opposite the sun. Real: its phases over 29.5 days. |
 | Moon Age | With Real: the moon's age today at noon, in days since new moon (14.8 full). It grows with the clock. |
 
@@ -61,6 +62,28 @@ the stars bright. Its disk shows its phase as the sun lights it, with a faint
 earthshine on the dark part.
 
 Code can ask a Time of Day for `SunDirection()` and `MoonDirection()`.
+
+### Night Glow
+
+Add a **Night Glow** to an object with a **Mesh** and the mesh shows only in
+the dark: it fades in through the dusk (from the sun 4 degrees under the
+horizon to 14) and out at dawn, by the scene's Time of Day. For a lamp's
+pool of light, a window lit at night, fireflies. Without a Time of Day in
+the scene it stays as By Day says.
+
+| Setting | What it does |
+|---|---|
+| At Night | How much of the Mesh shows at night, 0 to 1. |
+| By Day | How much of the Mesh shows by day, 0 to 1. At 0 it is not drawn at all by day. |
+
+It sets the Mesh's Tint alpha, which deki-3d draws as how much of the mesh
+shows. For the light a lamp throws on the ground, give a flat cone a little
+above the ground the Unlit shading, no shadows and `shaders/glow.shader`:
+a soft round glow in the Mesh's **Shader Color**, full in the middle of the
+mesh's uvs and clear at their edge. Its **Shader Params** X is how far out
+the glow reaches (1 when 0: to the edge), Y how fast it falls off (1.5 when
+0). A game reads `TimeOfDayComponent::Night()` (0 by day, 1 at night) for
+anything else that changes with the dark.
 
 ## Sky
 

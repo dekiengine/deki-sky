@@ -128,10 +128,11 @@ void PointFrom(DekiRendering::Light& light, const Deki::Vector3& toward)
 bool TimeOfDayComponent::Inputs::operator==(const Inputs& o) const
 {
     return hour == o.hour && latitude == o.latitude && north == o.north && sunStrength == o.sunStrength &&
-           ambientStrength == o.ambientStrength && nightBrightness == o.nightBrightness && moonAge == o.moonAge &&
-           moon == o.moon && dayOfYear == o.dayOfYear && groundColor == o.groundColor && cloudShade == o.cloudShade &&
-           cloudThrough == o.cloudThrough && flash == o.flash && groundSnow == o.groundSnow &&
-           cloudShadows == o.cloudShadows && look == o.look && sun == o.sun && ambient == o.ambient;
+           ambientStrength == o.ambientStrength && nightBrightness == o.nightBrightness && nightLight == o.nightLight &&
+           moonAge == o.moonAge && moon == o.moon && dayOfYear == o.dayOfYear && groundColor == o.groundColor &&
+           cloudShade == o.cloudShade && cloudThrough == o.cloudThrough && flash == o.flash &&
+           groundSnow == o.groundSnow && cloudShadows == o.cloudShadows && look == o.look && sun == o.sun &&
+           ambient == o.ambient;
 }
 
 Deki::Vector3 TimeOfDayComponent::SunDirection() const
@@ -155,6 +156,11 @@ float TimeOfDayComponent::MoonLight() const
     return moon == MoonCycle::Full ? 1.0f : MoonBrightness(SunDirection().Dot(MoonDirection()));
 }
 
+float TimeOfDayComponent::Night() const
+{
+    return NightAt(SunDirection().y);
+}
+
 float TimeOfDayComponent::StarAngle() const
 {
     return StarTurn(hour, static_cast<float>(dayOfYear));
@@ -166,6 +172,7 @@ DaylightSettings TimeOfDayComponent::Settings() const
     settings.sunStrength = sunStrength;
     settings.ambientStrength = ambientStrength;
     settings.nightBrightness = nightBrightness;
+    settings.nightLight = nightLight;
     settings.moonBrightness = MoonLight();
     const auto linear = [](uint8_t c)
     {
@@ -235,6 +242,7 @@ void TimeOfDayComponent::LightScene()
                       sunStrength,
                       ambientStrength,
                       nightBrightness,
+                      nightLight,
                       moonAge,
                       moon,
                       dayOfYear,

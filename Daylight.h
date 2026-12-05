@@ -35,6 +35,10 @@ struct DaylightSettings
     float ambientStrength = 0.5f;
     /// How far the eye adjusts in the dark: at most this many times brighter.
     float nightBrightness = 60.0f;
+    /// How many times the light of the night is drawn, past what the eye's
+    /// adjusting gives it: 1 as it is, 4 a night to walk and see by. By day
+    /// it changes nothing.
+    float nightLight = 1.0f;
     /// How bright the moon is for its phase, 1 when full (SunPath.h's
     /// MoonBrightness).
     float moonBrightness = 1.0f;
@@ -73,6 +77,11 @@ struct Daylight
     /// the stars show.
     float night = 0.0f;
 };
+
+/// How far into the night it is with the sun `sunHeight` up (its direction's
+/// Y): 0 by day, rising through the dusk from 4 degrees under the horizon to
+/// 1 at 14 degrees under it.
+DEKI_SKY_API float NightAt(float sunHeight);
 
 /// The moment with the sun towards `sun` and the moon towards `moon` (unit
 /// vectors, Y up).

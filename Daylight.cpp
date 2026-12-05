@@ -48,6 +48,11 @@ float Srgb(float linear)
 
 }  // namespace
 
+float NightAt(float sunHeight)
+{
+    return 1.0f - Smooth(std::sin(-14.0f * 3.14159265f / 180.0f), std::sin(-4.0f * 3.14159265f / 180.0f), sunHeight);
+}
+
 Daylight DaylightAt(const Atmosphere& air, const Deki::Vector3& sun, const Deki::Vector3& moon,
                     const DaylightSettings& settings)
 {
@@ -63,6 +68,9 @@ Daylight DaylightAt(const Atmosphere& air, const Deki::Vector3& sun, const Deki:
     constexpr float kAdjusts = 0.4f;
     out.adaptation = std::min(std::max(std::pow(groundHigh / std::max(ground, 1e-9f), kAdjusts), 1.0f),
                               std::max(settings.nightBrightness, 1.0f));
+    out.night = NightAt(sun.y);
+    // The night's own lift, coming in as the day goes.
+    out.adaptation *= 1.0f + (std::max(settings.nightLight, 0.0f) - 1.0f) * out.night;
     const float seen = out.adaptation;
     // Clouds hold back part of the beams and of the blue sky. Of the light
     // on them, about a fifth comes through a deck, grey, from all over: an
@@ -84,7 +92,6 @@ Daylight DaylightAt(const Atmosphere& air, const Deki::Vector3& sun, const Deki:
         (sunBeam * std::max(sun.y, 0.0f) + moonBeam * std::max(moon.y, 0.0f)) * (1.0f - shade) + diffuse;
     out.ground = ForLights(onGround * settings.groundAlbedo * (seen / skyHigh)) * settings.ambientStrength;
     out.exposure = kSkyExposure * seen;
-    out.night = 1.0f - Smooth(std::sin(-14.0f * 3.14159265f / 180.0f), std::sin(-4.0f * 3.14159265f / 180.0f), sun.y);
     return out;
 }
 

@@ -6,6 +6,23 @@ Notable changes to `deki-sky`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **Night Glow**, a component: shows its object's Mesh only in the dark.
+  It fades in through the dusk and out at dawn by the scene's Time of
+  Day (At Night and By Day, each 0 to 1), and by day a mesh at 0 is not
+  drawn at all. For a lamp's pool of light, a window lit at night,
+  fireflies. It works in the editor as the hour is dragged.
+- **`shaders/glow.shader`**: a soft round glow in the Mesh's Shader Color,
+  full in the middle of the mesh's uvs and clear at their edge (Shader
+  Params X is how far it reaches, Y how fast it falls off). On a flat
+  cone with a Night Glow it is the light a lamp throws on the ground.
+- **`NightAt`** and Time of Day's **`Night()`**: how far into the night
+  it is, 0 by day, rising through the dusk to 1 with the sun 14 degrees
+  under the horizon. `Daylight::night` is the same number.
+- **Night Light** (Time of Day): how many times the light of the night is
+  drawn, on top of what the eye's adjusting gives it. A moonlit valley in
+  the shadow of its mountains was 3 to 6% as bright as by day; 3 or 4 make
+  it a night to walk and see by. It comes in with the dusk and changes
+  nothing by day.
 - **Fog**: Fog Distance, Fog Floor, Fog Height and Morning Fog lay a low
   fog over the ground in the haze's colour, thickest at its floor and
   round sunrise. Rain and snow thicken it.
