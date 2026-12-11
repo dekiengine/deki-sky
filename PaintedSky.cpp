@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace DekiSky
 {
@@ -30,7 +31,7 @@ const Key kKeys[] = {
     { 0.35f, { 0.33f, 0.58f, 0.86f }, { 0.78f, 0.88f, 0.94f }, { 0.72f, 0.85f, 0.94f }, { 0.25f, 0.22f, 0.15f } },
     { 1.00f, { 0.31f, 0.56f, 0.86f }, { 0.76f, 0.87f, 0.94f }, { 0.72f, 0.85f, 0.94f }, { 0.20f, 0.20f, 0.15f } },
 };
-constexpr int kKeyCount = static_cast<int>(sizeof(kKeys) / sizeof(kKeys[0]));
+constexpr int kKeyCount = static_cast<int>(std::size(kKeys));
 
 Deki::Vector3 Mix(const Deki::Vector3& a, const Deki::Vector3& b, float t)
 {

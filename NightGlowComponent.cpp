@@ -20,9 +20,8 @@ float NightGlowComponent::Shown() const
     return std::min(std::max(byDay + (atNight - byDay) * night, 0.0f), 1.0f);
 }
 
-void NightGlowComponent::RuntimeUpdate(float deltaTime)
+void NightGlowComponent::RuntimeUpdate([[maybe_unused]] float deltaTime)
 {
-    (void)deltaTime;
     Deki3D::MeshComponent* mesh = GetOwner() ? GetOwner()->GetComponent<Deki3D::MeshComponent>() : nullptr;
     if (!mesh)
     {

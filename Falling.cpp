@@ -28,13 +28,12 @@ float Spread(uint32_t n)
 }
 }  // namespace
 
-bool OnGpu(const Deki::Object* owner)
+bool OnGpu([[maybe_unused]] const Deki::Object* owner)
 {
 #ifdef DEKI_CAPABILITY_OPENGL
     const Deki3D::Mesh3DSettings* settings = FirstInScene<Deki3D::Mesh3DSettings>(owner);
     return !settings || settings->renderer != Deki3D::Mesh3DRenderer::Software;
 #else
-    (void)owner;
     return false;
 #endif
 }

@@ -236,13 +236,12 @@ const T* FindInScene(const Deki::Object* anyObject)
 }
 
 /// Whether the meshes are drawn on the GPU, where a shader can draw the sky.
-bool OnGpu(const Deki::Object* owner)
+bool OnGpu([[maybe_unused]] const Deki::Object* owner)
 {
 #ifdef DEKI_CAPABILITY_OPENGL
     const Deki3D::Mesh3DSettings* settings = FindInScene<Deki3D::Mesh3DSettings>(owner);
     return !settings || settings->renderer != Deki3D::Mesh3DRenderer::Software;
 #else
-    (void)owner;
     return false;
 #endif
 }
@@ -505,7 +504,7 @@ const SkyLookSettings& SettingsOf(SkyLook look)
         { 1.0f, 1.08f, 1.8f, 1.05f, 1.05f, 0.12f, 0.7f },  // Stylized
     };
     const size_t index = static_cast<size_t>(look);
-    return kLooks[index < sizeof(kLooks) / sizeof(kLooks[0]) ? index : 0];
+    return kLooks[index < std::size(kLooks) ? index : 0];
 }
 
 bool SkyComponent::ProvideGrade(Deki3D::Grade3D& out) const
@@ -664,7 +663,7 @@ void SkyComponent::PlaceShade(bool shades, const Deki::Vector3& key, double shap
     const float phase = static_cast<float>(std::fmod(shapeClock * rate, static_cast<double>(CloudLayer::kPhaseRange)));
     const CloudLayer::Look look = ShownLook();
     const float cover = ShownCover();
-    const bool differs = !(look == m_ShadeLook) || cover != m_ShadeCover;
+    const bool differs = look != m_ShadeLook || cover != m_ShadeCover;
     const bool changing = rate > 0.0f || (differs && Deki::Engine::IsRuntimeMode() && weatherChange > 0.0f);
     bool made = false;
     if (m_ShadePixels.Empty() || (differs && !changing))
@@ -782,9 +781,8 @@ const Deki3D::Mesh3D* SkyComponent::ProvideMesh()
     return m_Built ? &m_Mesh : nullptr;
 }
 
-const Deki3D::Mesh3D* SkyComponent::ProvideMeshSeen(const Deki3D::MeshView& view, float pixelsAcross)
+const Deki3D::Mesh3D* SkyComponent::ProvideMeshSeen(const Deki3D::MeshView& view, [[maybe_unused]] float pixelsAcross)
 {
-    (void)pixelsAcross;
     const float far = FarPlaneFrom(view.toClip, view.eye);
     Prepare(view.eye, far > 0.0f ? far * kDomeShare : 1000.0f, view.pixelsAtOne);
     return m_Built ? &m_Mesh : nullptr;

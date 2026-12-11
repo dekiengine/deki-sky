@@ -202,9 +202,8 @@ void TimeOfDayComponent::Update()
     Deki::Time::NoteTimeDrivenFrame();
 }
 
-void TimeOfDayComponent::RuntimeUpdate(float deltaTime)
+void TimeOfDayComponent::RuntimeUpdate([[maybe_unused]] float deltaTime)
 {
-    (void)deltaTime;
     LightScene();
 }
 

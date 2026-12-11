@@ -351,10 +351,9 @@ bool CloudLayer::Make(uint32_t seed)
     return true;
 }
 
-bool CloudLayer::LoadKept(uint32_t seed)
+bool CloudLayer::LoadKept([[maybe_unused]] uint32_t seed)
 {
 #ifdef DEKI_EDITOR
-    (void)seed;
     return false;
 #else
     char path[64];
@@ -383,10 +382,9 @@ bool CloudLayer::LoadKept(uint32_t seed)
 #endif
 }
 
-void CloudLayer::Keep(uint32_t seed) const
+void CloudLayer::Keep([[maybe_unused]] uint32_t seed) const
 {
 #ifdef DEKI_EDITOR
-    (void)seed;
 #else
     char path[64];
     KeptPath(seed, path, sizeof(path));
