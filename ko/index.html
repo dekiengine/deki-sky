@@ -48,7 +48,7 @@ window.addEventListener('load', function () {
 <body>
 <div class="deki-bar">
   <a class="deki-brand" href="https://dekiengine.com/ko/" aria-label="Deki">
-    <!-- The Deki icon and wordmark, as on the site (hugo-dekiengine/layouts/partials/deki-logo.html),
+    <!-- The Deki icon and wordmark, as on the site (deki-web/layouts/partials/deki-logo.html),
          from deki-brand's icon/deki-icon.svg and logo/deki-wordmark-on-dark.svg. It stays still:
          every link here loads a whole page. -->
     <svg class="deki-icon" aria-hidden="true" focusable="false" viewBox="6 4 94 94"><g><path d="M20 16 L44 34 L68 34 L92 16 L92 94 L20 94 Z M14 10 L38 28 L44 34 L20 16 Z M38 28 L62 28 L68 34 L44 34 Z M62 28 L86 10 L92 16 L68 34 Z M92 16 L92 94 L86 88 L86 10 Z M92 94 L20 94 L14 88 L86 88 Z M14 88 L14 10 L20 16 L20 94 Z" fill="#2B85C4" stroke="#2B85C4" stroke-width="6" stroke-linejoin="round"/><path d="M14 10 L38 28 H62 L86 10 V88 H14 Z" fill="#3BC3FF" stroke="#3BC3FF" stroke-width="6" stroke-linejoin="round"/><path d="M26 40 H74 Q78 40 78 44 V72 Q78 76 74 76 H26 Q22 76 22 72 V44 Q22 40 26 40 Z" fill="#0A0B0D"/><path d="M34 48 h8 v16 h-8 Z M58 48 h8 v16 h-8 Z" fill="#3BC3FF" fill-rule="evenodd"/></g></svg>
@@ -84,7 +84,7 @@ window.addEventListener('load', function () {
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">deki-sky<span id="projectnumber">&#160;0.50.1</span>
+   <div id="projectname">deki-sky<span id="projectnumber">&#160;0.60.0</span>
    </div>
    <div id="projectbrief">Deki 패키지 레퍼런스</div>
   </td>
@@ -138,8 +138,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html',''
 </div><!--header-->
 <div class="contents">
 <div class="textblock"><p><a class="anchor" id="mainpage"></a></p>
-<p>Sky and Time of Day: sun, moon, stars, clouds, fog and weather, and a Stylized look</p>
-<p>저장소: <a href="https://github.com/dekiengine/deki-sky">github.com/dekiengine/deki-sky</a> · 최신 릴리스: 0.50.0 · 엔진 0.50.0 이상 필요 · 의존: <a href="https://dekiengine.github.io/deki-rendering/ko/">deki-rendering</a>, <a href="https://dekiengine.github.io/deki-3d/ko/">deki-3d</a></p>
+<p>공기가 햇빛을 산란시키는 방식으로 계산한 하늘과, 해를 움직이고 그에 맞춰 씬을 비추는 Time of Day입니다. 해, 달, 별, 구름, 안개, 날씨, 그리고 Stylized 룩을 제공합니다.</p>
+<p>저장소: <a href="https://github.com/dekiengine/deki-sky">github.com/dekiengine/deki-sky</a> · 최신 릴리스: 0.60.0 · 엔진 0.50.0 이상 필요 · 의존: <a href="https://dekiengine.github.io/deki-rendering/ko/">deki-rendering</a>, <a href="https://dekiengine.github.io/deki-3d/ko/">deki-3d</a></p>
 <p><span class="tt">DekiEditor --packages-add deki-sky &lt;project&gt;</span> 또는 패키지 관리자로 설치합니다. 엔진 자체의 컴포넌트와 C++ API는 <a href="https://dekiengine.github.io/docs/ko/">Deki 문서</a>에 있습니다.</p>
 <p>에디터에는 <b>Sky and Time of Day</b>(으)로 표시됩니다.</p>
 <h1 class="doxsection"><a class="anchor" id="components"></a>
@@ -327,8 +327,15 @@ TimeOfDayComponent</h2>
 변경 내역</h1>
 <p>변경 내역은 영어로 되어 있습니다.</p>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md0"></a>
-0.50.0</h2>
+0.60.0</h2>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md1"></a>
+Changed</h2>
+<ul>
+<li>Code moved off C idioms, with no change in behaviour: <span class="tt">[[maybe_unused]]</span> in place of <span class="tt">(void)x</span>, <span class="tt">()</span> in place of <span class="tt">(void)</span> in parameter lists, <span class="tt">a != b</span> in place of <span class="tt">!(a == b)</span>, <span class="tt">std::size</span> in place of <span class="tt">sizeof</span> division.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+0.50.0</h2>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
 Changed</h2>
 <ul>
 <li><b>Clouds are heaps</b>: the clouds' map is made of domes, a few large ones with smaller ones on them and smaller ones again on those, with clear sky between. It was soft noise cut at a level, which gave flat blots with threads between them. The kept map is made again once (<span class="tt">F:/clouds-&lt;seed&gt;-512-2.bin</span>).</li>
@@ -336,7 +343,7 @@ Changed</h2>
 <li><b>A painted night's clouds are as dark as the night</b>: under the Stylized look with Painted Clouds off they were lit as the eye's adjusting made them, white on a nearly black sky. They are a dark blue-grey now, with the moon's light on the edges turned to it.</li>
 <li><b>The stars</b>: 1000 by default (400 before), most of them faint and a few bright, a third along the Milky Way. Each is kept as a direction, so turning them for the hour works out no angle: three times as many cost about what 400 did.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
 Added</h2>
 <ul>
 <li><b>A glow round the moon</b> in the Stylized look's painted sky, wide and faint with a brighter middle, by the moon's phase; the painted night is a little lighter towards the horizon.</li>
@@ -351,7 +358,7 @@ Added</h2>
 <li><b>The clouds' map is kept</b>: made once, it is kept in the game's own files (<span class="tt">F:/clouds-&lt;seed&gt;-...bin</span>) and read back at the next start: on the RG40XX H 2 ms instead of half a second of every start.</li>
 <li><b>Wind Change</b>: as in an open-world game, the wind keeps a way for about a minute and then turns to another over 15 seconds, at random within this many degrees of Wind Direction (180, the default: from any side), and blows harder or softer with it. The clouds and their shadows move along it, and grass and trees bend with it (deki-3d's <span class="tt">Wind3D</span>, which also carries how far the air near the ground has moved, for the gusts across them).</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
 Fixed</h2>
 <ul>
 <li><b>Cloud shadows no longer jump while the day runs fast</b>, and the clouds still form and fade with it: they change shape at a share of a fast day's pace (15%: about 11 times real time on the walk camera's L2) and drift at the day's pace as before. Their shadows are made more rows a frame as the shapes change faster, up to 64, so each map is finished before the clouds have moved on. Changing at the whole day's pace (72 times) each new map showed another pattern: the shadows jumped every few frames, and once or twice more after the day slowed again.</li>
@@ -362,17 +369,17 @@ Fixed</h2>
 <li><b>Stylized, a look</b>: a painted sky instead of the air's: colours picked by hand for night, dusk, sunset, golden hour and day, a pale band at the horizon under a deep blue, and a soft glow round the sun; the sun a flat disk; the clouds two flat tones, lit and in shade, with a crisp outline and a bright rim towards the sun (<span class="tt">sky-clouds-painted.shader</span>, the Sky's Painted Cloud Shader). It always draws as Mobile, so it costs least. Its light is a painted game's too: much more light in the shade (1.3 times the Ambient Strength) and a slightly softer sun, so faces turned from the sun keep their colour instead of going dark grey.</li>
 <li><b>Rain, a cloud style</b>: a closed, flat grey deck, darker than Overcast and lighter than a Storm, for steady rain with no thunder in it.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md6"></a>
 Fixed</h2>
 <ul>
 <li><b>A day run fast keeps its sky</b>: with the time of day changing every frame the sky's colours and the haze stood still until it stopped, as each frame started the sky's table over before it was done. One being worked out is now finished and shown first, and the newest started after it.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md7"></a>
 Changed</h2>
 <ul>
 <li><b>Overcast costs what a storm does</b>: a deck more closed than open (0.5 and up, Overcast's included) takes the short light a storm's deck had: the sky's light, less where thick, with no beam through it. Every pixel of such a sky has cloud, so the full light was paid over all of it: 11.1 M GPU cycles a frame to 9.3 M on the RG40XX H, the one sky that fell under 60 frames a second. Half closed it still thins into the haze at the horizon; all but closed it reaches it, as before.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md6"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md8"></a>
 Added</h2>
 <ul>
 <li><b>Light from the sky and the ground.</b> Time of Day lights the ambient Light by sky and ground: the sky's colour on what faces up, and on what faces down the light thrown back by the ground, in its new Ground Color.</li>
@@ -399,7 +406,7 @@ Added</h2>
 </ul>
 <p>이전 릴리스: <a href="https://github.com/dekiengine/deki-sky/blob/master/CHANGELOG.md">CHANGELOG.md</a></p>
 <hr  />
-<p>패키지의 리플렉션 데이터에서 생성했습니다(엔진 0.50.1). 속성 이름은 씬 파일에서 쓰는 키입니다. 이름을 바꿔도 별칭이 유지됩니다(<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">호환성</a>). </p>
+<p>패키지의 리플렉션 데이터에서 생성했습니다(엔진 0.60.0). 속성 이름은 씬 파일에서 쓰는 키입니다. 이름을 바꿔도 별칭이 유지됩니다(<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">호환성</a>). </p>
 </div></div><!-- PageDoc -->
 <a href="doxygen_crawl.html"></a>
 </div><!-- contents -->
